@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panta Market for buyers</title>
+<meta name="description" content="Buy fresh produce directly from farmers, with a crop passport showing how each lot was grown.">
+<meta name="theme-color" content="#123D22">
+<link rel="icon" href="icons/icon-192.png">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="cloud.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F4F5F1,#0F1411);--card:light-dark(#FFFFFF,#18201B);--ink:light-dark(#121A15,#E7EEE9);--mute:light-dark(#4E5B52,#A5B3A9);--line:light-dark(#DCE2DA,#2B362F);--g:light-dark(#1B6838,#62C383);--gs:light-dark(#E1EFE3,#1D3424);--o:light-dark(#A9560A,#F4A54C);--os:light-dark(#FCEBD5,#3A2813);--r:light-dark(#B42318,#F69087);--rs:light-dark(#FDE7E5,#3B1B19);--on:light-dark(#FFFFFF,#0F1411);--top:light-dark(#123D22,#0B2414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--top);color:#fff}
+.top .in{max-width:1180px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.15rem;margin-right:auto}
+.brand small{font-weight:500;opacity:.8;font-size:.85rem}
+.tab{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:transparent;color:#fff;cursor:pointer;font-weight:600}
+.tab[aria-current=page]{background:rgba(255,255,255,.16)}
+#v{max-width:1180px;margin:auto;padding:16px 16px 60px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.hero{background:var(--g);color:var(--on);border:0}
+h1.pg{font-size:1.8rem;line-height:1.15}
+.sub{color:var(--mute);font-size:.9rem}.hero .sub{color:inherit;opacity:.9}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:2px solid transparent;background:var(--g);color:var(--on);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
+.btn.alt{background:var(--gs);color:var(--g)}.btn.warn{background:var(--o);color:var(--on)}.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:wait}
+label{display:block;font-weight:600;margin:4px 0}
+input,select,textarea{font:inherit;font-size:1rem;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;width:100%}
+.lot{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;text-align:left;padding:0}
+.lot img,.lot .ph{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--gs);display:flex;align-items:center;justify-content:center;color:var(--g);font-weight:700;font-size:1.4rem}
+.lot .bd{padding:12px;display:flex;flex-direction:column;gap:6px}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:99px;width:fit-content}
+.st.ok{background:var(--gs);color:var(--g)}.st.bad{background:var(--rs);color:var(--r)}.st.mid{background:var(--os);color:var(--o)}
+.price{font-size:1.35rem;font-weight:700}
+.lst{list-style:none;margin:0;padding:0}.lst li{padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}.lst li:last-child{border:0}
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
+.dlg .bx{background:var(--card);color:var(--ink);width:100%;max-width:860px;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory}.gal img{height:220px;border-radius:12px;scroll-snap-align:start;flex:none;max-width:90%;object-fit:cover}
+.demo{background:var(--os);color:var(--ink);padding:10px 14px;border-radius:12px;font-size:.9rem}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:90vw}#toast:empty{display:none}
+.ai{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px;border:1px solid var(--line)}
+.hide{display:none!important}
+</style>
+<header class="top"><div class="in">
+<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#F4A54C"/><path d="M16 26V14M16 16c0-5-3-8-8-8 0 5 3 8 8 8zM16 14c0-6 4-9 9-9 0 6-4 9-9 9" stroke="#123D22" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Panta Market <small>for buyers</small></div>
+<nav class="row" id="tabs" aria-label="Main"></nav>
+</div></header>
+<main id="v" aria-live="polite"></main>
+<div id="dlg"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s),esc=PC.esc;
+const CROP={tomato:'Tomato',paddy:'Paddy',cotton:'Cotton',chilli:'Chilli',maize:'Maize',groundnut:'Groundnut'};
+const cropName=c=>CROP[c]||c;
+const rs=v=>'₹'+Math.round(v).toLocaleString('en-IN');
+const B={uid:null,prof:null,ready:false,lots:[],farmers:{},scores:{},pass:{},myBids:[],contacts:{},rated:new Set(),f:{crop:'',district:'',safe:false,sort:'new'},authUp:false};
+let toastT;const toast=m=>{const e=$('#toast');e.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>e.textContent='',3500)};
+const busy=(b,on)=>{if(!b)return;b.disabled=on;if(on){b.dataset.h=b.innerHTML;b.textContent='Please wait…'}else if(b.dataset.h)b.innerHTML=b.dataset.h};
+const errTxt=e=>String(e?.message||e||'Something went wrong').slice(0,160);
+
+/* ---------- Demo data, used only when no database is connected ---------- */
+const DEMO=!PC.live;
+if(DEMO){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+  B.uid='demo-buyer';B.prof={name:'Demo buyer',business:'Your company',district:'Hyderabad'};
+  const F=[{id:'f1',name:'Ramu',village:'Chevella',district:'Rangareddy'},{id:'f2',name:'Lakshmi',village:'Shankarpally',district:'Rangareddy'},{id:'f3',name:'Srinu',village:'Vikarabad',district:'Vikarabad'}];
+  F.forEach(f=>B.farmers[f.id]=f);B.scores={f1:{rating:4.8,count:6},f2:{rating:4.5,count:2},f3:{}};
+  B.lots=[{id:'l1',farmer:'f1',crop:'tomato',variety:'Hybrid',qty_q:12,grade:'A',harvest_date:d(1),ask_price:22,photos:[],village:'Chevella',district:'Rangareddy',note:'Firm, red, sorted',status:'open',created_at:d(0)},
+   {id:'l2',farmer:'f2',crop:'tomato',variety:'Local',qty_q:8,grade:'B',harvest_date:d(2),ask_price:18,photos:[],village:'Shankarpally',district:'Rangareddy',note:'',status:'open',created_at:d(-1)},
+   {id:'l3',farmer:'f3',crop:'chilli',variety:'Teja',qty_q:5,grade:'A',harvest_date:d(0),ask_price:140,photos:[],village:'Vikarabad',district:'Vikarabad',note:'Dry chilli',status:'open',created_at:d(-2)}];
+  const pp=(l,safe,days)=>({lot:l.id,crop:l.crop,harvest_date:l.harvest_date,sow_date:d(-110),farmer:{...B.farmers[l.farmer],member_since:d(-200),rating:B.scores[l.farmer].rating,ratings:B.scores[l.farmer].count||0,deals:B.scores[l.farmer].count||0},
+    sprays:[{date:d(-30),item:'Neem oil',qty:3,unit:'ml/L',phi_days:3,days_before_harvest:31,safe:true,photo:true}].concat(safe?[]:[{date:d(-2),item:'Imidacloprid',qty:0.5,unit:'ml/L',phi_days:7,days_before_harvest:3,safe:false,photo:false}]),
+    fertilizer:[{date:d(-80),item:'DAP',qty:106,unit:'kg'},{date:d(-80),item:'Urea',qty:56,unit:'kg'}],irrigation:{times:days*0.8|0,auto:days*0.6|0},
+    sensor:{readings:days*96,days,device_readings:days*90,avg_moisture:44,min_moisture:33,avg_n:110,avg_p:9,avg_k:74,avg_ph:6.7},all_sprays_safe:safe});
+  B.pass={l1:pp(B.lots[0],true,62),l2:pp(B.lots[1],false,20),l3:pp(B.lots[2],true,0)};B.ready=true}
+
+/* ---------- Data ---------- */
+async function loadAll(){
+  if(DEMO)return;
+  const {data:lots,error}=await PC.sb.from('lots').select('*').order('created_at',{ascending:false}).limit(200);if(error){toast(errTxt(error));return}
+  B.lots=lots||[];
+  const fids=[...new Set(B.lots.map(l=>l.farmer))].filter(id=>!B.farmers[id]);
+  if(fids.length){const {data:p}=await PC.sb.from('profiles').select('id,name,village,district').in('id',fids);(p||[]).forEach(x=>B.farmers[x.id]=x)}
+  await Promise.all(fids.map(async id=>{const {data}=await PC.sb.rpc('farmer_score',{p_farmer:id});B.scores[id]=data||{}}));
+  await Promise.all(B.lots.filter(l=>!B.pass[l.id]).slice(0,60).map(async l=>{const {data}=await PC.sb.rpc('get_passport',{p_lot:l.id});if(data)B.pass[l.id]=data}));
+  const {data:bids}=await PC.sb.from('bids').select('*').eq('buyer',B.uid).order('created_at',{ascending:false});B.myBids=bids||[];
+  const deal=[...new Set(B.myBids.filter(b=>b.status==='accepted').map(b=>B.lots.find(l=>l.id===b.lot)?.farmer).filter(Boolean))];
+  if(deal.length){const {data:c}=await PC.sb.from('contacts').select('id,phone,upi').in('id',deal);(c||[]).forEach(x=>B.contacts[x.id]=x)}
+  const {data:rt}=await PC.sb.from('ratings').select('lot').eq('from_id',B.uid);B.rated=new Set((rt||[]).map(r=>r.lot));
+}
+let ch=null;
+async function init(){
+  if(DEMO){render();return}
+  const u=await PC.user();
+  if(u){const p=await PC.profile();if(p?.role==='buyer'){B.uid=u.id;B.prof=p;await loadAll();
+    ch?.unsubscribe();ch=PC.sb.channel('buyer-'+u.id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'lots'},async p=>{if(p.eventType==='INSERT')toast('New lot listed: '+cropName(p.new.crop)+' '+p.new.qty_q+' q');await loadAll();render()})
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'bids',filter:'buyer=eq.'+u.id},async p=>{if(p.new.status==='accepted')toast('Your offer was accepted. The farmer\u2019s phone number is now in My offers.');else if(p.new.status==='rejected')toast('An offer was not accepted');await loadAll();render()})
+      .subscribe()}
+    else if(p){await PC.signOut();toast('This is a farmer account. Use the Panta farmer app.')}}
+  B.ready=true;render();
+}
+
+/* ---------- Screens ---------- */
+const V={};
+const badge=p=>!p?'':p.all_sprays_safe?`<span class="st ok">✓ Sprays safe</span>`:`<span class="st bad">! Spray too close to harvest</span>`;
+const track=p=>p?.sensor?.days?`<span class="st mid">${esc(p.sensor.days)} days sensor-tracked</span>`:'';
+const stars=id=>{const s=B.scores[id];return s?.rating?`★ ${esc(s.rating)} (${esc(s.count)})`:'New farmer'};
+V.login=()=>`<section class="card hero"><h1 class="pg" tabindex="-1">Buy direct from farmers, and see how every crop was grown</h1><p class="sub">Each lot comes with a crop passport built from the farmer's field sensors, watering records and spray diary.</p></section>
+<div class="row"><button class="btn ${B.authUp?'ghost':''}" data-act="authUp" data-v="0">Sign in</button><button class="btn ${B.authUp?'':'ghost'}" data-act="authUp" data-v="1">Create buyer account</button></div>
+<form class="card" id="authF" style="max-width:560px">
+<div><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="email" required></div>
+<div><label for="pw">Password (at least 8 characters)</label><input id="pw" name="password" type="password" minlength="8" autocomplete="${B.authUp?'new-password':'current-password'}" required></div>
+${B.authUp?`<div class="g2"><div><label for="nm">Your name</label><input id="nm" name="name" required></div><div><label for="bz">Business name</label><input id="bz" name="business"></div></div>
+<div class="g2"><div><label for="ph">Phone</label><input id="ph" name="phone" inputmode="tel" required></div><div><label for="ds">City / district</label><input id="ds" name="district"></div></div>`:''}
+<p class="sub" id="authErr" role="alert"></p><button class="btn" type="submit">${B.authUp?'Create account':'Sign in'}</button></form>`;
+
+function filtered(){const f=B.f;let L=B.lots.filter(l=>l.status==='open');
+  if(f.crop)L=L.filter(l=>l.crop===f.crop);if(f.district)L=L.filter(l=>(l.district+' '+l.village).toLowerCase().includes(f.district.toLowerCase()));
+  if(f.safe)L=L.filter(l=>B.pass[l.id]?.all_sprays_safe);
+  if(f.sort==='price')L=[...L].sort((a,b)=>(a.ask_price||1e9)-(b.ask_price||1e9));else if(f.sort==='track')L=[...L].sort((a,b)=>(B.pass[b.id]?.sensor?.days||0)-(B.pass[a.id]?.sensor?.days||0));
+  return L}
+V.browse=()=>{const L=filtered(),crops=[...new Set(B.lots.map(l=>l.crop))];
+return `${DEMO?`<p class="demo">Demo mode with sample lots. Add your Supabase details to config.js to go live.</p>`:''}
+<section class="card hero"><h1 class="pg" tabindex="-1">${L.length} lot${L.length===1?'':'s'} for sale now</h1><p class="sub">Welcome ${esc(B.prof?.business||B.prof?.name||'')}. New lots appear here as farmers list them.</p></section>
+<section class="card"><div class="row">
+<div style="flex:1 1 160px"><label for="fc">Crop</label><select id="fc" data-f="crop"><option value="">All crops</option>${crops.map(c=>`<option value="${esc(c)}" ${B.f.crop===c?'selected':''}>${esc(cropName(c))}</option>`).join('')}</select></div>
+<div style="flex:1 1 160px"><label for="fd">Village or district</label><input id="fd" data-f="district" value="${esc(B.f.district)}" placeholder="e.g. Rangareddy"></div>
+<div style="flex:1 1 160px"><label for="fs">Sort</label><select id="fs" data-f="sort"><option value="new">Newest</option><option value="price" ${B.f.sort==='price'?'selected':''}>Lowest asking price</option><option value="track" ${B.f.sort==='track'?'selected':''}>Most sensor data</option></select></div>
+<label style="flex:1 1 200px;display:flex;gap:8px;align-items:center;margin-top:24px"><input type="checkbox" data-f="safe" ${B.f.safe?'checked':''} style="width:24px;min-height:0;height:24px"> Only lots with all sprays safe</label></div></section>
+<section class="grid">${L.length?L.map(l=>{const p=B.pass[l.id],mine=B.myBids.find(b=>b.lot===l.id&&b.status!=='withdrawn');return `<button class="lot" data-act="open" data-id="${esc(l.id)}">
+${l.photos?.[0]?`<img src="${PC.safeUrl(l.photos[0])}" alt="${esc(cropName(l.crop))} lot photo" loading="lazy">`:`<div class="ph">${esc(cropName(l.crop))}</div>`}
+<div class="bd"><div class="row" style="justify-content:space-between"><b style="font-size:1.1rem">${esc(cropName(l.crop))} ${esc(l.variety)}</b><span class="st mid">Grade ${esc(l.grade)}</span></div>
+<span class="price">${l.ask_price?'₹'+esc(l.ask_price)+'/kg':'Open to offers'}</span>
+<span class="sub">${esc(l.qty_q)} quintals · harvest ${esc(PC.fmtD(l.harvest_date))}</span>
+<span class="sub">${esc(B.farmers[l.farmer]?.name||'Farmer')}, ${esc(l.village)} ${esc(l.district)} · ${stars(l.farmer)}</span>
+<div class="row">${badge(p)}${track(p)}${mine?`<span class="st ok">Your offer: ₹${esc(mine.price)}</span>`:''}</div></div></button>`}).join(''):`<p class="sub">No lots match. New lots will appear here automatically.</p>`}</section>`};
+
+V.bids=()=>{const L=id=>B.lots.find(l=>l.id===id);
+return `<section class="card"><h1 class="pg" tabindex="-1">My offers</h1></section>
+<section class="card"><ul class="lst">${B.myBids.length?B.myBids.map(b=>{const l=L(b.lot)||{},f=B.farmers[l.farmer]||{},c=B.contacts[l.farmer];
+return `<li><div style="flex:1 1 240px"><b>${esc(cropName(l.crop||''))} ${esc(l.qty_q||'')} q</b> · ₹${esc(b.price)}/kg · ${rs(b.price*(b.qty_q||l.qty_q||0)*100)}<p class="sub">${esc(f.name||'')} ${esc(l.village||'')} · ${esc(PC.fmtD(b.created_at))}</p></div>
+<span class="st ${b.status==='accepted'?'ok':b.status==='pending'?'mid':'bad'}">${esc(b.status)}</span>
+${b.status==='pending'?`<button class="btn ghost" data-act="step" data-step="withdraw" data-id="${esc(b.id)}">Withdraw</button>`:''}
+${b.status==='accepted'?`<div style="flex:1 1 100%" class="card"><p><b>Farmer: ${esc(f.name||'')}</b> · Phone <a href="tel:${esc(c?.phone||'')}">${esc(c?.phone||'-')}</a> ${c?.upi?'· UPI '+esc(c.upi):''}</p>
+<div class="row">${b.delivered_at?`<span class="st ok">Delivered ${esc(PC.fmtD(b.delivered_at))}</span>`:`<span class="st mid">Waiting for delivery</span>`}
+${b.paid_at?`<span class="st ok">Paid ${esc(PC.fmtD(b.paid_at))}</span>`:`<button class="btn" data-act="step" data-step="paid" data-id="${esc(b.id)}">I have paid the farmer</button>`}</div>
+${b.paid_at&&!B.rated.has(b.lot)?`<div class="row"><span>Rate this farmer:</span>${[1,2,3,4,5].map(s=>`<button class="btn ghost" data-act="rate" data-lot="${esc(b.lot)}" data-to="${esc(l.farmer)}" data-v="${s}" aria-label="${s} stars">${'★'.repeat(s)}</button>`).join('')}</div>`:''}</div>`:''}</li>`}).join(''):`<li class="sub">No offers yet. Open a lot on the Lots page to make an offer.</li>`}</ul></section>`};
+
+V.account=()=>`<section class="card"><h1 class="pg" tabindex="-1">My account</h1>${DEMO?'<p class="demo">Demo mode: nothing is saved.</p>':''}</section>
+<form class="card" id="accF" style="max-width:640px"><div class="g2"><div><label for="an">Name</label><input id="an" name="name" value="${esc(B.prof?.name||'')}"></div><div><label for="ab">Business</label><input id="ab" name="business" value="${esc(B.prof?.business||'')}"></div></div>
+<div class="g2"><div><label for="ad">City / district</label><input id="ad" name="district" value="${esc(B.prof?.district||'')}"></div><div><label for="ap">Phone</label><input id="ap" name="phone" inputmode="tel" value="${esc(B.myPhone||'')}"></div></div>
+<button class="btn" type="submit">Save</button></form>
+<section class="card"><button class="btn ghost" data-act="signOut">Sign out</button></section>`;
+
+function lotDialog(id){const l=B.lots.find(x=>x.id===id);if(!l)return;const p=B.pass[l.id],mine=B.myBids.find(b=>b.lot===l.id&&b.status!=='withdrawn'),f=B.farmers[l.farmer]||{};
+$('#dlg').innerHTML=`<div class="dlg" data-act="close" data-self="1"><div class="bx" role="dialog" aria-modal="true" aria-labelledby="dh">
+<div class="row" style="justify-content:space-between"><h2 id="dh" style="font-size:1.4rem">${esc(cropName(l.crop))} ${esc(l.variety)} · ${esc(l.qty_q)} quintals · Grade ${esc(l.grade)}</h2><button class="btn ghost" data-act="close">Close</button></div>
+${l.photos?.length?`<div class="gal">${l.photos.map(u=>`<img src="${PC.safeUrl(u)}" alt="Lot photo">`).join('')}</div>`:''}
+<p><span class="price">${l.ask_price?'Asking ₹'+esc(l.ask_price)+'/kg':'Open to offers'}</span> · harvest ${esc(PC.fmtD(l.harvest_date))} · ${esc(f.name||'')}, ${esc(l.village)} ${esc(l.district)} · ${stars(l.farmer)}</p>
+${l.note?`<p>${esc(l.note)}</p>`:''}${l.ai_grade?`<p class="sub">${esc(l.ai_grade)}</p>`:''}
+<h3>Crop passport</h3>${PC.passportHtml(p)}
+<div><button class="btn alt" data-act="explain" data-id="${esc(l.id)}">Explain this passport with AI</button><div id="exOut"></div></div>
+<h3>${mine?'Your offer':'Make an offer'}</h3>
+${mine?`<p>₹${esc(mine.price)}/kg for ${esc(mine.qty_q||l.qty_q)} q · <span class="st ${mine.status==='accepted'?'ok':'mid'}">${esc(mine.status)}</span></p>`:
+l.status!=='open'?'<p class="sub">This lot is no longer open.</p>':`<form id="bidF" data-lot="${esc(l.id)}" class="g2"><div><label for="bp">Your price ₹/kg</label><input id="bp" name="price" type="number" step="0.5" min="0.5" inputmode="decimal" required value="${esc(l.ask_price||'')}"></div>
+<div><label for="bq">Quantity (quintals)</label><input id="bq" name="qty_q" type="number" step="0.1" min="0.1" max="${esc(l.qty_q)}" value="${esc(l.qty_q)}"></div>
+<div style="grid-column:1/-1"><label for="bn">Note to farmer (pickup, payment terms)</label><input id="bn" name="note"></div>
+<p class="sub" id="bidTot" style="grid-column:1/-1"></p><button class="btn warn" type="submit" style="grid-column:1/-1">Send offer</button></form>`}
+</div></div>`;bidTotal()}
+function bidTotal(){const p=+$('#bp')?.value||0,q=+$('#bq')?.value||0,o=$('#bidTot');if(o)o.textContent=p&&q?`Total ${rs(p*q*100)} for ${q} quintals`:''}
+
+/* ---------- Actions ---------- */
+const A={
+  go:b=>{location.hash=b.dataset.to},
+  authUp:b=>{B.authUp=b.dataset.v==='1';render()},
+  open:b=>lotDialog(b.dataset.id),
+  close:(b,e)=>{if(b.dataset.self&&e.target!==b)return;$('#dlg').innerHTML=''},
+  explain:async b=>{const out=$('#exOut'),p=B.pass[b.dataset.id];if(DEMO){out.innerHTML='<p class="ai">AI explanations work once the app is connected to Supabase.</p>';return}busy(b,true);
+    try{const r=await PC.ai({prompt:`You help a produce buyer judge a farm lot. In plain English, 4 to 6 short lines, no markdown: summarise how this crop was grown, point out any food-safety or quality risk (especially sprays inside their waiting period), and say how much the data can be trusted (sensor days, device readings). Passport JSON:\n${JSON.stringify(p)}`});out.innerHTML=`<p class="ai">${esc(r.text)}</p>`}catch(e){out.innerHTML=`<p class="sub">${esc(errTxt(e))}</p>`}finally{busy(b,false)}},
+  step:async b=>{if(DEMO){toast('Demo mode');return}busy(b,true);const {error}=await PC.sb.rpc('bid_step',{p_bid:b.dataset.id,p_step:b.dataset.step});if(error)toast(errTxt(error));await loadAll();render()},
+  rate:async b=>{if(DEMO)return;const {error}=await PC.sb.from('ratings').insert({lot:b.dataset.lot,from_id:B.uid,to_id:b.dataset.to,stars:+b.dataset.v});toast(error?errTxt(error):'Thank you');await loadAll();render()},
+  signOut:async()=>{if(!DEMO)await PC.signOut();location.hash='';location.reload()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#dlg').innerHTML=''});
+document.addEventListener('input',e=>{const el=e.target;if(el.id==='bp'||el.id==='bq')bidTotal();if(el.dataset.f){B.f[el.dataset.f]=el.type==='checkbox'?el.checked:el.value;if(el.tagName!=='INPUT'||el.type==='checkbox'){render()}else{clearTimeout(A._t);A._t=setTimeout(()=>{render();const n=$('#fd');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)}}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,fd=Object.fromEntries(new FormData(f)),btn=f.querySelector('[type=submit]');
+  if(f.id==='authF'){const err=$('#authErr');busy(btn,true);
+    try{if(B.authUp)await PC.signUp({email:fd.email,password:fd.password,role:'buyer',name:fd.name,business:fd.business||'',district:fd.district||'',phone:fd.phone||''});else await PC.signIn(fd.email,fd.password);
+      location.hash='browse';await init()}catch(x){err.textContent=errTxt(x)}finally{busy(btn,false)}}
+  else if(f.id==='bidF'){if(DEMO){B.myBids.unshift({id:'b'+Date.now(),lot:f.dataset.lot,price:+fd.price,qty_q:+fd.qty_q,status:'pending',created_at:new Date().toISOString()});toast('Offer sent (demo)');$('#dlg').innerHTML='';render();return}
+    busy(btn,true);const {error}=await PC.sb.from('bids').insert({lot:f.dataset.lot,buyer:B.uid,price:+fd.price,qty_q:+fd.qty_q||null,note:fd.note||''});busy(btn,false);
+    if(error){toast(errTxt(error));return}toast('Offer sent. The farmer sees it now.');await loadAll();lotDialog(f.dataset.lot);render()}
+  else if(f.id==='accF'){if(DEMO){toast('Demo mode');return}busy(btn,true);const e1=(await PC.sb.from('profiles').update({name:fd.name,business:fd.business,district:fd.district}).eq('id',B.uid)).error;const e2=(await PC.sb.from('contacts').upsert({id:B.uid,phone:fd.phone})).error;busy(btn,false);toast(e1||e2?errTxt(e1||e2):'Saved');B.prof=await PC.profile()}
+});
+function render(){
+  const signed=!!B.uid,v0=location.hash.slice(1)||'browse',view=!B.ready?'wait':signed?(V[v0]&&v0!=='login'?v0:'browse'):'login';
+  $('#tabs').innerHTML=signed?[['browse','Lots'],['bids','My offers'],['account','Account']].map(([k,n])=>`<button class="tab" data-act="go" data-to="${k}" ${view===k?'aria-current="page"':''}>${n}${k==='bids'&&B.myBids.some(b=>b.status==='accepted'&&!b.paid_at)?' •':''}</button>`).join(''):'';
+  $('#v').innerHTML=view==='wait'?'<p class="sub">Loading…</p>':V[view]();
+  document.title=(view==='browse'?'Lots':view==='bids'?'My offers':view==='account'?'Account':'Sign in')+' · Panta Market';
+  if(view==='account'&&!DEMO&&B.uid&&B.myPhone===undefined)PC.sb.from('contacts').select('phone').eq('id',B.uid).maybeSingle().then(({data})=>{B.myPhone=data?.phone||'';render()});
+  document.head.querySelector('#ppcss')||document.head.insertAdjacentHTML('beforeend',`<style id="ppcss">${PC.passportCss}</style>`);
+}
+addEventListener('hashchange',render);
+render();init().catch(e=>{B.ready=true;toast(errTxt(e));render()});
+}
+</script>
+</body>
+</html>

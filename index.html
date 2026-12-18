@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panta farmer app</title>
+<meta name="theme-color" content="#1B6838">
+<meta name="description" content="Panta: AI farming assistant in Telugu, Hindi and English.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="claude:search" content="Panta is an AI farming assistant app for small farmers, in Telugu, Hindi and English. A farmer sees live field sensor readings, controls drip irrigation, gets fertilizer doses, checks crop plans, diagnoses leaf photos, compares market prices, tracks accounts, finds government schemes and loans, and talks to an AI assistant by voice. It looks like a green mobile app with big buttons, read-aloud and large-text options.">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="cloud.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F2F5EE,#0E1510);--card:light-dark(#FFFFFF,#17211A);--ink:light-dark(#13201A,#E8F0E9);--mute:light-dark(#4A5A4F,#A7B7AB);--line:light-dark(#D9E2D7,#2A382E);--g:light-dark(#1B6838,#62C383);--gs:light-dark(#E1EFE3,#1D3424);--o:light-dark(#A9560A,#F4A54C);--os:light-dark(#FCEBD5,#3A2813);--r:light-dark(#B42318,#F69087);--rs:light-dark(#FDE7E5,#3B1B19);--b:light-dark(#1D5BA3,#8FB9EE);--bs:light-dark(#E4EEFA,#1A2A3F);--on:light-dark(#FFFFFF,#0E1510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-hc]{color-scheme:light;--bg:#FFFFFF;--card:#FFFFFF;--ink:#000000;--mute:#111111;--line:#000000;--g:#00451B;--gs:#E4F2E7;--o:#6E3000;--os:#FFEFDD;--r:#8F0E00;--rs:#FFE7E3;--b:#003D85;--bs:#E3EEFF;--on:#FFFFFF}
+*{box-sizing:border-box;min-width:0}
+html{font-size:calc(100% * var(--fs,1));scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 Inter,"Noto Sans Telugu","Noto Sans Devanagari",system-ui,sans-serif;overflow-x:clip}
+:lang(te) body,body:lang(te){font-family:"Noto Sans Telugu",Inter,sans-serif}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px;border-radius:6px}
+h1,h2,h3,p{margin:0}button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--g);color:var(--on)}
+.top .in{max-width:680px;margin:auto;padding:10px 14px;display:flex;align-items:center;gap:8px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.25rem;margin-right:auto;background:none;border:0;cursor:pointer;color:inherit;min-height:44px}
+.logo svg{width:30px;height:30px}
+.tb{min-width:44px;min-height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;cursor:pointer;font-weight:600}
+:root[data-hc] .tb{background:#fff;color:#000;border:2px solid #fff}
+.tb[aria-pressed=true]{background:var(--on);color:var(--g)}
+#v{max-width:680px;margin:auto;padding:14px 14px 120px;display:flex;flex-direction:column;gap:14px}
+</style>
+<header class="top">
+<div class="in">
+<button class="logo" data-act="go" data-to="home" aria-label="Panta home">
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#F4A54C"/><path d="M16 26V14M16 16c0-5-3-8-8-8 0 5 3 8 8 8zM16 14c0-6 4-9 9-9 0 6-4 9-9 9" stroke="#123D22" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+<span>Panta</span>
+</button>
+<button class="tb" id="sayAll" data-act="sayScreen" aria-label="Read this screen aloud"></button>
+<button class="tb" data-act="panel" aria-label="Language and accessibility" aria-haspopup="dialog" id="a11yBtn"></button>
+</div>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+:root[data-hc] .card{border-width:2px}
+.card.hero{background:var(--g);color:var(--on);border:0}
+.card.hero .sub{color:inherit;opacity:.9}
+.hd{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hd h2{font-size:1.1rem;font-weight:700}
+h1.pg{font-size:1.6rem;line-height:1.15;font-weight:700}
+.sub{color:var(--mute);font-size:.88rem}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{min-height:48px;padding:0 18px;border-radius:14px;border:2px solid transparent;background:var(--g);color:var(--on);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none;font-size:1rem}
+.btn.alt{background:var(--gs);color:var(--g)}.btn.warn{background:var(--o);color:var(--on)}.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}.btn.red{background:var(--r);color:var(--on)}
+.btn.big{min-height:64px;font-size:1.15rem;width:100%}
+.btn:disabled{opacity:.55;cursor:wait}
+.spk{width:44px;height:44px;flex:none;border-radius:22px;border:0;background:var(--gs);color:var(--g);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.hero .spk{background:rgba(255,255,255,.18);color:inherit}
+.tile{background:var(--bg);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line)}
+.hero .tile{background:rgba(255,255,255,.12);border:0}
+.tile b{font-size:1.5rem;line-height:1.2}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:.85rem;font-weight:700;padding:2px 8px;border-radius:99px;width:fit-content}
+.st.low{background:var(--os);color:var(--o)}.st.ok{background:var(--gs);color:var(--g)}.st.high{background:var(--rs);color:var(--r)}
+.hero .st{background:rgba(255,255,255,.92);}.hero .mute{color:inherit;opacity:.85}
+.lst{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.lst li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.lst li:last-child{border-bottom:0}
+.ico{width:44px;height:44px;flex:none;border-radius:12px;background:var(--gs);color:var(--g);display:flex;align-items:center;justify-content:center}
+.ico.o{background:var(--os);color:var(--o)}.ico.r{background:var(--rs);color:var(--r)}.ico.b{background:var(--bs);color:var(--b)}
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--os);color:var(--ink)}
+.alert.r{background:var(--rs)}.alert.g{background:var(--gs)}.alert.b{background:var(--bs)}
+label{display:block;font-weight:600;margin:6px 0 4px}
+input,select,textarea{font:inherit;font-size:1rem;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;width:100%}
+:root[data-hc] input,:root[data-hc] select,:root[data-hc] textarea{border:2px solid #000}
+textarea{min-height:96px}
+input[type=range]{padding:0;accent-color:var(--g)}
+input[type=checkbox]{width:28px;height:28px;min-height:0;accent-color:var(--g)}
+.sw{width:64px;height:36px;border-radius:18px;border:0;background:var(--line);position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:14px;background:#fff;transition:left .2s}
+.sw[aria-checked=true]{background:var(--g)}.sw[aria-checked=true]::after{left:32px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:7px}
+.bar.o i{background:var(--o)}
+.chip{min-height:44px;padding:6px 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:.95rem}
+.chip[aria-pressed=true]{background:var(--g);border-color:var(--g);color:var(--on)}
+.small{font-size:.85rem}.mute{color:var(--mute)}.big{font-size:1.6rem;font-weight:700}
+.hide{display:none!important}
+:root[data-simple] .adv{display:none!important}
+.ai{border-left:0;background:linear-gradient(var(--card),var(--card)) padding-box;position:relative}
+.aiTag{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:700;color:var(--b);background:var(--bs);border-radius:99px;padding:2px 8px;width:fit-content}
+.src a{color:var(--b);font-size:.85rem;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:.95rem}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:.85rem;color:var(--mute);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.steps{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.steps div{flex:1 0 92px;padding:10px 8px;border-radius:12px;background:var(--bg);border:1px solid var(--line);text-align:center;font-size:.85rem}
+.steps div.now{background:var(--os);border:2px solid var(--o);font-weight:700}
+.steps div.done{background:var(--gs);color:var(--g)}
+.msg{max-width:88%;padding:12px 14px;border-radius:18px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--g);color:var(--on);border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.chat{display:flex;flex-direction:column;gap:10px}
+.mic{width:84px;height:84px;border-radius:42px;border:0;background:var(--o);color:var(--on);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgba(120,60,0,.28)}
+.mic.on{background:var(--r);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+svg.ch{width:100%;height:150px;display:block}
+.btn svg,.ico svg,.spk svg,.tb svg,.alert svg,.st svg{flex:none}
+</style>
+<main id="v" aria-live="polite"></main>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line)}
+:root[data-hc] .nav{border-top:3px solid #000}
+.nav .in{max-width:680px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.nav button{background:none;border:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.8rem;color:var(--mute);cursor:pointer;border-radius:12px}
+.nav button[aria-current=page]{color:var(--g);font-weight:700}
+.nav .askb{margin-top:-28px}
+.nav .askb span.c{width:62px;height:62px;border-radius:31px;background:var(--o);color:var(--on);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(120,60,0,.3)}
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.dlg .bx{background:var(--card);color:var(--ink);width:100%;max-width:680px;border-radius:22px 22px 0 0;padding:18px 16px 28px;max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;max-width:90vw;font-weight:600}
+#toast:empty{display:none}
+</style>
+<nav class="nav" aria-label="Main"><div class="in" id="navIn"></div></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="dlg"></div>
+<script>
+{
+/* ============ 1. Basics ============ */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',drop:'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',leaf:'M5 21c0-9 6-15 15-16-1 9-7 15-15 16zM5 21l8-8',sprout:'M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 12c0-5 3-8 8-8 0 5-3 8-8 8',mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',rain:'M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2',rupee:'M6 4h12M6 9h12M6 4c5 0 8 1.5 8 5s-3 5-8 5l8 7',doc:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',bank:'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 21h18',phone:'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',spk:'M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13',stop:'M7 7h10v10H7z',cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',plus:'M12 5v14M5 12h14',check:'M5 12l5 5 9-9',alert:'M12 3l10 18H2zM12 10v4M12 18h.01',therm:'M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z',flask:'M9 3h6M10 3v6L4 19a1.5 1.5 0 0 0 1.3 2h13.4a1.5 1.5 0 0 0 1.3-2L14 9V3',cal:'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',back:'M15 18l-6-6 6-6',wifi:'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',x:'M6 6l12 12M18 6L6 18',send:'M22 2L11 13M22 2l-7 20-4-9-9-4z',person:'M12 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4 9l8 2 8-2M12 11v4l-3 6M12 15l3 6',spark:'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',trash:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14',bug:'M8 8a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 10h4M16 10h4M4 16h4M16 16h4M9 4l1.5 2M15 4l-1.5 2',lang:'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-2 6-6 8M13 21l4-10 4 10M14.5 17h5'};
+const ic=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const LANGS=['en','te','hi'],LI={en:0,te:1,hi:2},LNAME={en:'English',te:'తెలుగు',hi:'हिन्दी'};
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const addDays=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d+n);return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`};
+const daysBetween=(a,b)=>{const p=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};return Math.round((p(b)-p(a))/864e5)};
+const num=(v,d=0)=>Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:0});
+const rs=v=>'₹'+num(Math.round(v));
+
+/* ============ 2. Words in three languages: [English, Telugu, Hindi] ============ */
+const T={
+home:['Home','హోమ్','होम'],field:['Field','పొలం','खेत'],ask:['Ask AI','AI అడగండి','AI से पूछें'],market:['Market','మార్కెట్','मंडी'],more:['More','మరిన్ని','और'],
+water:['Drip control','డ్రిప్ నియంత్రణ','ड्रिप नियंत्रण'],dose:['Fertilizer','ఎరువులు','खाद'],crop:['Crop plan','పంట ప్రణాళిక','फसल योजना'],doctor:['Crop doctor','పంట డాక్టర్','फसल डॉक्टर'],weather:['Weather','వాతావరణం','मौसम'],money:['Accounts','ఖాతా పుస్తకం','हिसाब-किताब'],schemes:['Schemes','ప్రభుత్వ పథకాలు','सरकारी योजनाएं'],loans:['Loans','రుణాలు','कर्ज़'],help:['Help & calls','సహాయం','मदद'],setup:['Settings & device','సెట్టింగ్స్ & పరికరం','सेटिंग्स और डिवाइस'],
+hello:['Hello','నమస్తే','नमस्ते'],garu:['','గారు','जी'],fieldNow:['Field right now','ఇప్పుడు పొలం పరిస్థితి','खेत की अभी की स्थिति'],
+moisture:['Soil moisture','మట్టి తేమ','मिट्टी की नमी'],temp:['Air temperature','ఉష్ణోగ్రత','तापमान'],hum:['Air humidity','గాలిలో తేమ','हवा में नमी'],N:['Nitrogen (N)','నత్రజని (N)','नाइट्रोजन (N)'],Pp:['Phosphorus (P)','భాస్వరం (P)','फॉस्फोरस (P)'],K:['Potassium (K)','పొటాషియం (K)','पोटाश (K)'],ph:['Soil pH','మట్టి pH','मिट्टी pH'],ec:['Salinity (EC)','లవణత (EC)','लवणता (EC)'],
+low:['Low','తక్కువ','कम'],ok:['Good','బాగుంది','ठीक है'],high:['High','ఎక్కువ','ज़्यादा'],
+listen:['Listen','వినండి','सुनें'],speak:['Speak','మాట్లాడండి','बोलें'],stopTalk:['Stop','ఆపండి','रोकें'],send:['Send','పంపండి','भेजें'],save:['Save','సేవ్ చేయండి','सेव करें'],cancel:['Cancel','రద్దు','रद्द करें'],close:['Close','మూసివేయండి','बंद करें'],back:['Back','వెనక్కి','वापस'],
+tasks:["Today's work",'ఈరోజు చేయాల్సిన పనులు','आज के काम'],alerts:['Alerts','హెచ్చరికలు','चेतावनी'],advice:["Today's advice from AI",'ఈరోజు AI సలహా','आज की AI सलाह'],getAdvice:['Get my advice for today','ఈరోజు సలహా పొందండి','आज की सलाह लें'],
+valveOn:['Water now','ఇప్పుడే నీళ్లు పెట్టండి','अभी पानी दें'],valveOff:['Stop water','నీళ్లు ఆపండి','पानी बंद करें'],valveIsOn:['Valve open, watering','వాల్వ్ తెరిచి ఉంది, నీళ్లు వెళ్తున్నాయి','वाल्व खुला है, पानी जा रहा है'],valveIsOff:['Valve closed','వాల్వ్ మూసి ఉంది','वाल्व बंद है'],
+auto:['Auto watering','ఆటో నీటి పారుదల','ऑटो सिंचाई'],autoDesc:['Opens the valve by itself when soil gets dry','మట్టి ఎండినప్పుడు వాల్వ్ దానంతట అదే తెరుస్తుంది','मिट्टी सूखने पर वाल्व अपने आप खुलता है'],thr:['Start watering below','ఈ తేమ కంటే తగ్గితే నీళ్లు','इस नमी से कम होने पर पानी'],mins:['Minutes each time','ప్రతిసారి ఎన్ని నిమిషాలు','हर बार कितने मिनट'],rainSkip:['Skip if rain is likely','వర్షం వచ్చే అవకాశం ఉంటే ఆపండి','बारिश की संभावना हो तो छोड़ें'],wlog:['Watering history','నీళ్లు పెట్టిన చరిత్ర','सिंचाई का इतिहास'],litres:['litres (approx.)','లీటర్లు (సుమారు)','लीटर (लगभग)'],
+sensors:['All sensor readings','అన్ని సెన్సర్ రీడింగ్స్','सभी सेंसर रीडिंग'],last7:['Soil moisture, recent readings','మట్టి తేమ, ఇటీవలి రీడింగ్స్','मिट्टी की नमी, हाल की रीडिंग'],dev:['Device','పరికరం','डिवाइस'],simMode:['Demo sensor (simulated)','డెమో సెన్సర్ (నమూనా)','डेमो सेंसर (नमूना)'],live:['Live device','లైవ్ పరికరం','लाइव डिवाइस'],updated:['Updated','అప్‌డేట్','अपडेट'],
+nextWater:['Next watering','తర్వాత నీళ్లు','अगली सिंचाई'],whenDry:['when moisture falls below','తేమ దీని కంటే తగ్గినప్పుడు','जब नमी इससे कम हो'],
+doseT:['Fertilizer dose calculator','ఎరువు మోతాదు లెక్క','खाद की मात्रा कैलकुलेटर'],area:['Area (acres)','విస్తీర్ణం (ఎకరాలు)','क्षेत्र (एकड़)'],soilSrc:['Soil nutrient values','మట్టి పోషకాల విలువలు','मिट्टी के पोषक तत्व'],fromSensor:['Use sensor readings','సెన్సర్ రీడింగ్స్ వాడండి','सेंसर रीडिंग लें'],fromCard:['Enter from Soil Health Card','సాయిల్ హెల్త్ కార్డ్ నుండి','सॉयल हेल्थ कार्ड से'],need:['You need for the whole crop','మొత్తం పంటకు కావలసింది','पूरी फसल के लिए चाहिए'],bags:['bags','బస్తాలు','बोरी'],basal:['At planting (basal)','నాటేటప్పుడు (మూల ఎరువు)','रोपाई के समय (बेसल)'],weekly:['Every week through drip','ప్రతి వారం డ్రిప్ ద్వారా','हर हफ्ते ड्रिप से'],topDress:['Two top dressings','రెండు సార్లు పై పాటు','दो बार ऊपर से'],cost:['Cost','ఖర్చు','लागत'],usual:['What you usually use (bags per season)','మీరు సాధారణంగా వాడేవి (సీజన్‌కు బస్తాలు)','आप आमतौर पर कितना डालते हैं (बोरी/सीज़न)'],saving:['You can save','మీరు ఆదా చేయవచ్చు','आप बचा सकते हैं'],overuse:['You are using more than needed','అవసరం కంటే ఎక్కువ వాడుతున్నారు','ज़रूरत से ज़्यादा डाल रहे हैं'],bagPrice:['Price per bag (edit to your shop price)','ఒక బస్తా ధర (మీ షాపు ధర మార్చండి)','एक बोरी का दाम (अपनी दुकान का दाम डालें)'],doseNote:['General guide from standard state recommendations. Confirm with your agriculture officer.','ప్రామాణిక సిఫార్సుల ఆధారంగా సాధారణ మార్గదర్శి. మీ వ్యవసాయ అధికారితో నిర్ధారించుకోండి.','मानक सिफारिशों पर आधारित सामान्य मार्गदर्शन। अपने कृषि अधिकारी से पुष्टि करें।'],
+stage:['Crop stage','పంట దశ','फसल की अवस्था'],day:['Day','రోజు','दिन'],of:['of','లో','में से'],sow:['Sowing date','విత్తిన తేదీ','बुवाई की तारीख'],stageTasks:['Work for this stage','ఈ దశలో చేయాల్సిన పనులు','इस अवस्था के काम'],seedTips:['Buying seed and inputs','విత్తనాలు, ఎరువులు కొనేటప్పుడు','बीज और खाद खरीदते समय'],shops:['My shops','నా షాపులు','मेरी दुकानें'],addShop:['Add a shop','షాపు జోడించండి','दुकान जोड़ें'],
+docT:['Check a sick plant','జబ్బు మొక్కను పరీక్షించండి','बीमार पौधे की जांच'],photo:['Take or choose a leaf photo','ఆకు ఫోటో తీయండి లేదా ఎంచుకోండి','पत्ती की फोटो लें या चुनें'],checking:['AI is looking at your photo…','AI మీ ఫోటోను పరిశీలిస్తోంది…','AI आपकी फोटो देख रहा है…'],orPick:['Or tap what you see','లేదా మీరు చూసేది నొక్కండి','या जो दिख रहा है उसे चुनें'],doNow:['Do now','ఇప్పుడు చేయండి','अभी करें'],avoid:['Avoid','చేయకండి','न करें'],expert:['Show to your agriculture officer before spraying any chemical. Always follow the label.','ఏ మందు పిచికారీ చేసే ముందు వ్యవసాయ అధికారికి చూపించండి. లేబుల్ ప్రకారమే వాడండి.','कोई भी दवा छिड़कने से पहले कृषि अधिकारी को दिखाएं। हमेशा लेबल के अनुसार उपयोग करें।'],conf:['How sure','ఎంత ఖచ్చితం','कितना पक्का'],
+wT:['Weather for your village','మీ గ్రామ వాతావరణం','आपके गांव का मौसम'],getLive:['Get live forecast','లైవ్ వాతావరణం తెప్పించండి','लाइव मौसम देखें'],rainCh:['rain chance','వర్షం అవకాశం','बारिश की संभावना'],sample:['Sample data. Tap the button for live data.','నమూనా సమాచారం. లైవ్ కోసం బటన్ నొక్కండి.','नमूना डेटा। लाइव के लिए बटन दबाएं।'],fetched:['Found on the web by AI. Check the sources.','AI వెబ్‌లో వెతికింది. మూలాలు చూడండి.','AI ने वेब पर खोजा। स्रोत जांचें।'],wAdvice:['What this means for your farm','మీ పొలానికి దీని అర్థం','आपके खेत के लिए इसका मतलब'],
+mT:['Where to sell for the most money','ఎక్కడ అమ్మితే ఎక్కువ డబ్బు','कहां बेचें कि ज़्यादा पैसा मिले'],qty:['How much to sell (quintals)','ఎంత అమ్మాలి (క్వింటాళ్లు)','कितना बेचना है (क्विंटल)'],price:['Price ₹/kg','ధర ₹/కిలో','दाम ₹/किलो'],km:['Distance km','దూరం కి.మీ','दूरी कि.मी.'],net:['You get','మీ చేతికి','आपको मिलेगा'],best:['Best','ఉత్తమం','सबसे अच्छा'],transport:['Vehicle cost ₹ per km (both ways)','వాహనం ఖర్చు ₹/కి.మీ (రెండు వైపులా)','गाड़ी खर्च ₹/कि.मी. (आना-जाना)'],commission:['Commission %','కమీషన్ %','कमीशन %'],hamali:['Loading ₹ per quintal','హమాలీ ₹/క్వింటాల్','हमाली ₹/क्विंटल'],getPrices:['Get today\u2019s prices','ఈరోజు ధరలు తెప్పించండి','आज के दाम लाएं'],sellAdvice:['Sell now or wait? Ask AI','ఇప్పుడు అమ్మాలా, ఆగాలా? AI ని అడగండి','अभी बेचें या रुकें? AI से पूछें'],addMarket:['Add market','మార్కెట్ జోడించండి','मंडी जोड़ें'],buyers:['My buyers and traders','నా కొనుగోలుదారులు','मेरे खरीदार'],priceAlert:['Tell me when price reaches ₹/kg','ధర ఈ స్థాయికి వస్తే చెప్పు ₹/కిలో','दाम यहां पहुंचे तो बताएं ₹/किलो'],
+kT:['Farm accounts','పొలం ఖాతా పుస్తకం','खेत का हिसाब'],spent:['Spent','ఖర్చు','खर्च'],earned:['Earned','ఆదాయం','कमाई'],profit:['Profit','లాభం','मुनाफ़ा'],loss:['Loss','నష్టం','नुकसान'],addEntry:['Add entry','నమోదు చేయండి','एंट्री जोड़ें'],byVoice:['Say it: "Spent 500 on urea"','చెప్పండి: "యూరియాకు 500 ఖర్చు"','बोलें: "यूरिया पर 500 खर्च"'],amount:['Amount ₹','మొత్తం ₹','रकम ₹'],cat:['What for','దేనికి','किस लिए'],note:['Note','వివరం','नोट'],date:['Date','తేదీ','तारीख'],expense:['Expense','ఖర్చు','खर्च'],income:['Income','ఆదాయం','आमदनी'],confirm:['Is this right?','ఇది సరైనదేనా?','क्या यह सही है?'],yesSave:['Yes, save','అవును, సేవ్ చేయండి','हां, सेव करें'],byCat:['Spending by type','రకం వారీగా ఖర్చు','प्रकार के अनुसार खर्च'],
+sT:['Schemes you can get','మీకు వచ్చే పథకాలు','आपको मिलने वाली योजनाएं'],quiz:['Answer 5 questions to check','చూడటానికి 5 ప్రశ్నలకు జవాబివ్వండి','जांचने के लिए 5 सवालों के जवाब दें'],yes:['Yes','అవును','हां'],no:['No','కాదు','नहीं'],youGet:['What you get','మీకు ఏమి వస్తుంది','आपको क्या मिलेगा'],who:['Who can apply','ఎవరు అర్హులు','कौन आवेदन कर सकता है'],docs:['Documents','పత్రాలు','दस्तावेज़'],where:['Where to apply','ఎక్కడ దరఖాస్తు','कहां आवेदन करें'],eligible:['You may be eligible','మీకు అర్హత ఉండవచ్చు','आप पात्र हो सकते हैं'],others:['Other schemes','ఇతర పథకాలు','अन्य योजनाएं'],latest:['Ask AI for latest updates','తాజా సమాచారం AI ని అడగండి','ताज़ा जानकारी AI से पूछें'],
+q1:['Is farm land registered in your name?','భూమి మీ పేరు మీద ఉందా?','क्या ज़मीन आपके नाम पर है?'],q2:['Do you have a bank account linked to Aadhaar?','ఆధార్‌తో లింక్ అయిన బ్యాంక్ ఖాతా ఉందా?','क्या आधार से जुड़ा बैंक खाता है?'],q3:['Do you farm on leased land?','కౌలు భూమిలో వ్యవసాయం చేస్తున్నారా?','क्या आप किराए/बटाई की ज़मीन पर खेती करते हैं?'],q4:['Is your age between 18 and 59?','మీ వయసు 18 నుండి 59 మధ్యలో ఉందా?','क्या आपकी उम्र 18 से 59 के बीच है?'],q5:['Do you already have drip or sprinkler?','ఇప్పటికే డ్రిప్ లేదా స్ప్రింక్లర్ ఉందా?','क्या पहले से ड्रिप या स्प्रिंकलर है?'],
+lT:['Compare loans before you borrow','అప్పు తీసుకునే ముందు పోల్చండి','कर्ज़ लेने से पहले तुलना करें'],loanAmt:['Loan amount ₹','అప్పు మొత్తం ₹','कर्ज़ की रकम ₹'],months:['For how many months','ఎన్ని నెలలకు','कितने महीने के लिए'],interest:['Interest you pay','మీరు కట్టే వడ్డీ','आप कितना ब्याज देंगे'],rate:['Yearly rate %','సంవత్సర వడ్డీ %','सालाना ब्याज %'],kccTip:['A Kisan Credit Card is usually the cheapest. Repay on time to keep the low rate.','కిసాన్ క్రెడిట్ కార్డ్ సాధారణంగా చౌక. తక్కువ వడ్డీ కోసం సమయానికి తిరిగి కట్టండి.','किसान क्रेडिट कार्ड आमतौर पर सबसे सस्ता है। कम ब्याज के लिए समय पर चुकाएं।'],rateNote:['Typical rates. Ask the lender for the exact rate and all fees.','సాధారణ వడ్డీ రేట్లు. ఖచ్చితమైన రేటు, అన్ని ఛార్జీలు అడగండి.','सामान्य दरें। सही दर और सभी शुल्क ऋणदाता से पूछें।'],
+aT:['Ask anything about your farm','మీ పొలం గురించి ఏదైనా అడగండి','अपने खेत के बारे में कुछ भी पूछें'],typeQ:['Type your question','మీ ప్రశ్న టైప్ చేయండి','अपना सवाल लिखें'],holdSpeak:['Tap and speak','నొక్కి మాట్లాడండి','दबाएं और बोलें'],listening:['Listening… tap to stop','వింటోంది… ఆపడానికి నొక్కండి','सुन रहा है… रोकने के लिए दबाएं'],thinking:['Thinking…','ఆలోచిస్తోంది…','सोच रहा है…'],tryAsk:['Try asking','ఇలా అడగండి','ऐसे पूछें'],aiOff:['AI is not available here. Open this app inside Claude to use AI.','ఇక్కడ AI అందుబాటులో లేదు. AI కోసం ఈ యాప్‌ను Claude లో తెరవండి.','यहां AI उपलब्ध नहीं है। AI के लिए यह ऐप Claude में खोलें।'],autoSpeak:['Read answers aloud','జవాబులు చదివి వినిపించు','जवाब पढ़कर सुनाएं'],clear:['Clear chat','చాట్ తొలగించండి','चैट साफ़ करें'],did:['Done','పూర్తయింది','हो गया'],
+hT:['Help is one call away','సహాయం ఒక్క కాల్ దూరంలో','मदद बस एक कॉल दूर'],kcc:['Kisan Call Centre (free, in your language)','కిసాన్ కాల్ సెంటర్ (ఉచితం, మీ భాషలో)','किसान कॉल सेंटर (मुफ़्त, आपकी भाषा में)'],vistaar:['Bharat-VISTAAR AI helpline','భారత్-విస్తార్ AI హెల్ప్‌లైన్','भारत-विस्तार AI हेल्पलाइन'],emerg:['Emergency','అత్యవసరం','आपातकाल'],myContacts:['My contacts (agri officer, KVK, dealer)','నా పరిచయాలు (వ్యవసాయ అధికారి, KVK, డీలర్)','मेरे संपर्क (कृषि अधिकारी, KVK, डीलर)'],name:['Name','పేరు','नाम'],phoneN:['Phone','ఫోన్','फ़ोन'],add:['Add','జోడించండి','जोड़ें'],
+a11y:['Language and easy use','భాష మరియు సులభ వినియోగం','भाषा और आसान उपयोग'],lang:['Language','భాష','भाषा'],tsize:['Text size','అక్షరాల పరిమాణం','अक्षर का आकार'],hc:['High contrast (easier to see)','ఎక్కువ కాంట్రాస్ట్ (సులభంగా కనిపిస్తుంది)','हाई कॉन्ट्रास्ट (साफ़ दिखेगा)'],simple:['Simple mode (fewer details)','సరళ మోడ్ (తక్కువ వివరాలు)','सरल मोड (कम जानकारी)'],autoRead:['Read each screen aloud when it opens','ప్రతి స్క్రీన్ తెరిచినప్పుడు చదివి వినిపించు','हर स्क्रीन खुलने पर पढ़कर सुनाएं'],vib:['Vibrate on button press','బటన్ నొక్కినప్పుడు వైబ్రేట్','बटन दबाने पर कंपन'],speed:['Speaking speed','మాట్లాడే వేగం','बोलने की गति'],slow:['Slow','నెమ్మది','धीमा'],normal:['Normal','సాధారణం','सामान्य'],
+devT:['Connect your sensor device','మీ సెన్సర్ పరికరాన్ని కనెక్ట్ చేయండి','अपना सेंसर डिवाइस जोड़ें'],mode:['Data source','సమాచార మూలం','डेटा स्रोत'],test:['Test connection','కనెక్షన్ పరీక్షించండి','कनेक्शन जांचें'],manual:['Enter readings by hand','రీడింగ్స్ చేతితో నమోదు','रीडिंग हाथ से डालें'],profile:['My farm','నా పొలం','मेरा खेत'],village:['Village','గ్రామం','गांव'],district:['District','జిల్లా','ज़िला'],cropN:['Main crop','ముఖ్య పంట','मुख्य फसल'],irr:['Irrigation','నీటి పారుదల','सिंचाई'],reset:['Reset all app data','మొత్తం సమాచారం తొలగించండి','सारा डेटा मिटाएं'],
+welcome:['Welcome to Panta','పంటకు స్వాగతం','पंटा में आपका स्वागत है'],pickLang:['Choose your language','మీ భాష ఎంచుకోండి','अपनी भाषा चुनें'],tellUs:['Tell us about your farm','మీ పొలం గురించి చెప్పండి','अपने खेत के बारे में बताएं'],start:['Start','ప్రారంభించండి','शुरू करें'],tryDemo:['Try with a sample farm','నమూనా పొలంతో చూడండి','नमूना खेत से देखें'],
+saved:['Saved','సేవ్ అయింది','सेव हो गया'],watering:['Watering started','నీళ్లు మొదలయ్యాయి','सिंचाई शुरू'],wStop:['Watering stopped','నీళ్లు ఆగాయి','सिंचाई बंद'],dry:['Soil is getting dry','మట్టి ఎండిపోతోంది','मिट्टी सूख रही है'],nLow:['Nitrogen is low','నత్రజని తక్కువగా ఉంది','नाइट्रोजन कम है'],rainSoon:['Rain likely today, auto watering will wait','ఈరోజు వర్షం అవకాశం, ఆటో నీళ్లు ఆగుతాయి','आज बारिश की संभावना, ऑटो सिंचाई रुकेगी'],allGood:['Everything looks fine today','ఈరోజు అంతా బాగుంది','आज सब ठीक है'],hot:['Very hot today, check moisture twice','ఈరోజు చాలా వేడి, తేమ రెండుసార్లు చూడండి','आज बहुत गर्मी है, नमी दो बार देखें'],priceHit:['Price reached your target','ధర మీ లక్ష్యానికి చేరింది','दाम आपके लक्ष्य तक पहुंचा'],
+quick:['Everything in the app','యాప్‌లో అన్నీ','ऐप में सब कुछ'],openDevice:['Device settings','పరికరం సెట్టింగ్స్','डिवाइस सेटिंग्स'],sampleNote:['Sample numbers for the demo','డెమో కోసం నమూనా సంఖ్యలు','डेमो के लिए नमूना संख्या'],error:['Something went wrong. Please try again.','ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.','कुछ गड़बड़ हुई। फिर से कोशिश करें।'],noVoice:['Voice is not available here. Please type.','ఇక్కడ వాయిస్ లేదు. దయచేసి టైప్ చేయండి.','यहां आवाज़ उपलब्ध नहीं। कृपया लिखें।'],sources:['Sources','మూలాలు','स्रोत'],acres:['acres','ఎకరాలు','एकड़'],perAcre:['per acre','ఎకరాకు','प्रति एकड़'],
+drip:['Drip','డ్రిప్','ड्रिप'],flood:['Flood / channel','కాలువ పారకం','नाली/बाढ़ सिंचाई'],sprinkler:['Sprinkler','స్ప్రింక్లర్','स्प्रिंकलर'],rainfed:['Rain-fed','వర్షాధారం','बारानी']
+};
+let S;
+const t=k=>{const r=T[k];if(!r)return k;return r[LI[S?.lang||'en']]||r[0]};
+const tl=o=>o?(o[S.lang]||o.en):'';
+/* ============ 3. Farming knowledge ============ */
+const CROPS={
+tomato:{n:{en:'Tomato',te:'టమాటా',hi:'टमाटर'},rdf:[120,60,60],price:18,st:[['nursery',0,25],['transplant',25,35],['veg',35,60],['flower',60,80],['fruit',80,110],['harvest',110,150]]},
+paddy:{n:{en:'Paddy',te:'వరి',hi:'धान'},rdf:[120,60,40],price:23,st:[['nursery',0,25],['transplant',25,32],['tiller',32,65],['flower',65,100],['grain',100,120],['harvest',120,135]]},
+cotton:{n:{en:'Cotton',te:'పత్తి',hi:'कपास'},rdf:[120,60,60],price:72,st:[['sowing',0,15],['veg',15,60],['flower',60,100],['boll',100,150],['harvest',150,180]]},
+chilli:{n:{en:'Chilli',te:'మిరప',hi:'मिर्च'},rdf:[120,60,60],price:140,st:[['nursery',0,40],['transplant',40,50],['veg',50,85],['flower',85,115],['fruit',115,160],['harvest',160,210]]},
+maize:{n:{en:'Maize',te:'మొక్కజొన్న',hi:'मक्का'},rdf:[180,80,60],price:22,st:[['sowing',0,10],['veg',10,50],['flower',50,65],['grain',65,95],['harvest',95,115]]},
+groundnut:{n:{en:'Groundnut',te:'వేరుశనగ',hi:'मूंगफली'},rdf:[20,40,50],price:60,st:[['sowing',0,10],['veg',10,30],['flower',30,60],['fruit',60,95],['harvest',95,115]]}
+};
+const STG={
+sowing:{n:{en:'Sowing',te:'విత్తడం',hi:'बुवाई'},t:[{en:'Use certified seed with a tag and keep the bill.',te:'ట్యాగ్ ఉన్న సర్టిఫైడ్ విత్తనం వాడండి, బిల్లు దాచుకోండి.',hi:'टैग वाला प्रमाणित बीज लें और बिल रखें।'},{en:'Treat seed before sowing to prevent disease.',te:'వ్యాధులు రాకుండా విత్తే ముందు విత్తన శుద్ధి చేయండి.',hi:'रोग से बचाव के लिए बुवाई से पहले बीज उपचार करें।'}]},
+nursery:{n:{en:'Nursery',te:'నారుమడి',hi:'नर्सरी'},t:[{en:'Raise seedlings in trays or raised beds.',te:'ట్రేలలో లేదా ఎత్తు మడులలో నారు పెంచండి.',hi:'ट्रे या ऊंची क्यारियों में पौध तैयार करें।'},{en:'Water lightly every day and give shade in strong sun.',te:'రోజూ కొద్దిగా నీళ్లు పోయండి, ఎండ ఎక్కువైతే నీడ ఇవ్వండి.',hi:'रोज़ हल्का पानी दें और तेज़ धूप में छाया दें।'}]},
+transplant:{n:{en:'Transplanting',te:'నాట్లు',hi:'रोपाई'},t:[{en:'Transplant healthy seedlings in the evening.',te:'ఆరోగ్యకరమైన నారును సాయంత్రం నాటండి.',hi:'स्वस्थ पौध शाम को रोपें।'},{en:'Give light water right after planting and apply basal fertilizer.',te:'నాటిన వెంటనే కొద్దిగా నీళ్లు, మూల ఎరువు ఇవ్వండి.',hi:'रोपाई के तुरंत बाद हल्का पानी और बेसल खाद दें।'}]},
+veg:{n:{en:'Growth',te:'పెరుగుదల',hi:'बढ़वार'},t:[{en:'Remove weeds every 2 weeks.',te:'ప్రతి 2 వారాలకు కలుపు తీయండి.',hi:'हर 2 हफ्ते निराई करें।'},{en:'Give nitrogen in small weekly doses, not all at once.',te:'నత్రజని ఒకేసారి కాకుండా వారానికి కొద్దిగా ఇవ్వండి.',hi:'नाइट्रोजन एक बार में नहीं, हर हफ्ते थोड़ा दें।'}]},
+tiller:{n:{en:'Tillering',te:'పిలకలు',hi:'कल्ले निकलना'},t:[{en:'Keep 2 to 5 cm of water standing in the field.',te:'పొలంలో 2 నుండి 5 సెం.మీ నీరు నిలపండి.',hi:'खेत में 2 से 5 सेमी पानी रखें।'},{en:'Give the second nitrogen dose.',te:'రెండవ విడత నత్రజని ఇవ్వండి.',hi:'नाइट्रोजन की दूसरी खुराक दें।'}]},
+flower:{n:{en:'Flowering',te:'పూత',hi:'फूल आना'},t:[{en:'Do not let the soil dry out; keep moisture steady.',te:'మట్టి ఎండిపోనివ్వకండి, తేమ స్థిరంగా ఉంచండి.',hi:'मिट्टी सूखने न दें, नमी बराबर रखें।'},{en:'Check plants for pests every 2 days.',te:'ప్రతి 2 రోజులకు పురుగుల కోసం మొక్కలను చూడండి.',hi:'हर 2 दिन कीटों के लिए पौधे देखें।'}]},
+fruit:{n:{en:'Fruit / pod growth',te:'కాయ దశ',hi:'फल/फली बनना'},t:[{en:'Give potash for size and quality.',te:'కాయ సైజు, నాణ్యత కోసం పొటాష్ ఇవ్వండి.',hi:'आकार और गुणवत्ता के लिए पोटाश दें।'},{en:'Remove damaged fruit and support plants with stakes.',te:'దెబ్బతిన్న కాయలు తీసేయండి, కర్రలతో మొక్కలకు ఆధారం ఇవ్వండి.',hi:'खराब फल हटाएं और पौधों को सहारा दें।'}]},
+boll:{n:{en:'Boll growth',te:'కాయ పెరుగుదల',hi:'टिंडे बनना'},t:[{en:'Watch for pink bollworm; use pheromone traps.',te:'గులాబీ రంగు పురుగు కోసం చూడండి; లింగాకర్షక బుట్టలు పెట్టండి.',hi:'गुलाबी सुंडी पर नज़र रखें; फेरोमोन ट्रैप लगाएं।'},{en:'Avoid extra nitrogen now.',te:'ఇప్పుడు అదనపు నత్రజని వేయకండి.',hi:'अब ज़्यादा नाइट्रोजन न दें।'}]},
+grain:{n:{en:'Grain filling',te:'గింజ నిండడం',hi:'दाना भरना'},t:[{en:'Keep soil moist but not flooded.',te:'మట్టి తడిగా ఉంచండి, నీరు నిలవనివ్వకండి.',hi:'मिट्टी नम रखें, पानी भरने न दें।'},{en:'Protect from birds and stem borers.',te:'పక్షులు, కాండం తొలిచే పురుగుల నుండి కాపాడండి.',hi:'पक्षियों और तना छेदक से बचाएं।'}]},
+harvest:{n:{en:'Harvest & sale',te:'కోత & అమ్మకం',hi:'कटाई और बिक्री'},t:[{en:'Compare prices in at least 3 markets before selling.',te:'అమ్మే ముందు కనీసం 3 మార్కెట్లలో ధరలు పోల్చండి.',hi:'बेचने से पहले कम से कम 3 मंडियों के दाम देखें।'},{en:'Grade and clean produce to get a better price.',te:'మంచి ధర కోసం సరుకును గ్రేడ్ చేసి శుభ్రం చేయండి.',hi:'अच्छे दाम के लिए उपज की छंटाई और सफ़ाई करें।'}]}
+};
+const SEEDTIPS=[{en:'Buy only from licensed dealers. Ask for a printed bill with batch number.',te:'లైసెన్స్ ఉన్న డీలర్ దగ్గరే కొనండి. బ్యాచ్ నంబర్‌తో బిల్లు అడగండి.',hi:'केवल लाइसेंस वाले डीलर से खरीदें। बैच नंबर वाला बिल मांगें।'},{en:'Check the expiry date and that the packet is sealed.',te:'గడువు తేదీ చూడండి, ప్యాకెట్ సీల్ ఉందో చూడండి.',hi:'समाप्ति तिथि और सील पैकेट जांचें।'},{en:'Fertilizer must not cost more than the MRP printed on the bag.',te:'బస్తాపై ఉన్న MRP కంటే ఎక్కువ ధర చెల్లించకండి.',hi:'बोरी पर छपे MRP से ज़्यादा न दें।'},{en:'Buy with your group or FPO to get a lower price.',te:'తక్కువ ధర కోసం మీ సంఘం లేదా FPO తో కలిసి కొనండి.',hi:'कम दाम के लिए अपने समूह या FPO के साथ खरीदें।'}];
+/* Crop doctor: offline guide when AI is not available */
+const SYM=[
+{id:'yl',s:{en:'Lower leaves turning yellow',te:'కింది ఆకులు పసుపు రంగు',hi:'नीचे की पत्तियां पीली'},d:{en:'Nitrogen shortage',te:'నత్రజని లోపం',hi:'नाइट्रोजन की कमी'},a:{en:'Give nitrogen in small weekly doses. Check the Nitrogen reading on the Field screen.',te:'వారానికి కొద్దిగా నత్రజని ఇవ్వండి. పొలం స్క్రీన్‌లో నత్రజని రీడింగ్ చూడండి.',hi:'हर हफ्ते थोड़ा नाइट्रोजन दें। खेत स्क्रीन पर नाइट्रोजन देखें।'}},
+{id:'ring',s:{en:'Brown spots with rings on old leaves',te:'పాత ఆకులపై వలయాలతో గోధుమ మచ్చలు',hi:'पुरानी पत्तियों पर छल्लेदार भूरे धब्बे'},d:{en:'Early blight (fungus)',te:'ఆకుమచ్చ తెగులు (శిలీంధ్రం)',hi:'अगेती झुलसा (फफूंद)'},a:{en:'Remove spotted leaves. Water at the roots, not on leaves. Ask the officer for a fungicide.',te:'మచ్చ ఆకులు తీసేయండి. ఆకులపై కాకుండా వేర్లకు నీళ్లు. శిలీంధ్రనాశిని కోసం అధికారిని అడగండి.',hi:'धब्बे वाली पत्तियां हटाएं। पानी जड़ों में दें। फफूंदनाशक के लिए अधिकारी से पूछें।'}},
+{id:'wet',s:{en:'Dark, wet-looking patches in cool damp weather',te:'చల్లని తేమ వాతావరణంలో నల్లని తడి మచ్చలు',hi:'ठंडे नम मौसम में काले गीले धब्बे'},d:{en:'Late blight (spreads fast)',te:'లేట్ బ్లైట్ (వేగంగా వ్యాపిస్తుంది)',hi:'पछेती झुलसा (तेज़ी से फैलता है)'},a:{en:'Act today. Remove sick plants away from the field and contact your officer.',te:'ఈరోజే చర్య తీసుకోండి. జబ్బు మొక్కలను పొలం దూరంగా తీసేసి అధికారిని సంప్రదించండి.',hi:'आज ही कदम उठाएं। बीमार पौधे खेत से दूर हटाएं और अधिकारी से संपर्क करें।'}},
+{id:'curl',s:{en:'Small, curled, crinkled leaves',te:'చిన్న, ముడుచుకున్న ఆకులు',hi:'छोटी, मुड़ी, सिकुड़ी पत्तियां'},d:{en:'Leaf curl virus (spread by whitefly)',te:'ఆకు ముడత వైరస్ (తెల్లదోమ ద్వారా)',hi:'पत्ती मोड़क वायरस (सफ़ेद मक्खी से)'},a:{en:'Pull out sick plants. Put yellow sticky traps. Choose resistant seed next time.',te:'జబ్బు మొక్కలను పీకేయండి. పసుపు జిగురు అట్టలు పెట్టండి. తర్వాత నిరోధక విత్తనం వాడండి.',hi:'बीमार पौधे उखाड़ें। पीले चिपचिपे ट्रैप लगाएं। अगली बार प्रतिरोधी बीज लें।'}},
+{id:'wilt',s:{en:'Plant suddenly wilts while still green',te:'పచ్చగా ఉండగానే మొక్క వాలిపోతుంది',hi:'हरा रहते हुए पौधा अचानक मुरझाना'},d:{en:'Bacterial wilt',te:'బ్యాక్టీరియా ఎండు తెగులు',hi:'जीवाणु उकठा'},a:{en:'Remove wilted plants. Avoid standing water. Rotate with a different crop.',te:'వాలిన మొక్కలు తీసేయండి. నీరు నిలవనివ్వకండి. పంట మార్పిడి చేయండి.',hi:'मुरझाए पौधे हटाएं। पानी न भरने दें। फसल चक्र अपनाएं।'}},
+{id:'ber',s:{en:'Black, sunken bottom on fruit',te:'కాయ అడుగున నల్లగా లోతైన మచ్చ',hi:'फल के नीचे काला धंसा धब्बा'},d:{en:'Blossom end rot (uneven watering)',te:'కాయ అడుగు కుళ్లు (అసమాన నీరు)',hi:'ब्लॉसम एंड रॉट (असमान पानी)'},a:{en:'Keep soil moisture steady. Auto watering helps with this.',te:'మట్టి తేమ స్థిరంగా ఉంచండి. ఆటో నీటి పారుదల దీనికి సహాయపడుతుంది.',hi:'मिट्टी की नमी बराबर रखें। ऑटो सिंचाई इसमें मदद करती है।'}},
+{id:'hole',s:{en:'Holes in fruit, droppings nearby',te:'కాయలకు రంధ్రాలు, దగ్గర పురుగు మలం',hi:'फल में छेद, पास में कीट की बीट'},d:{en:'Fruit borer',te:'కాయ తొలిచే పురుగు',hi:'फल छेदक'},a:{en:'Use pheromone traps. Remove bored fruit. Neem-based spray as advised by the officer.',te:'లింగాకర్షక బుట్టలు పెట్టండి. తొలిచిన కాయలు తీసేయండి. అధికారి సలహాతో వేప మందు.',hi:'फेरोमोन ट्रैप लगाएं। छेद वाले फल हटाएं। अधिकारी की सलाह से नीम आधारित छिड़काव।'}},
+{id:'pw',s:{en:'White powder on leaves',te:'ఆకులపై తెల్లని పొడి',hi:'पत्तियों पर सफ़ेद पाउडर'},d:{en:'Powdery mildew',te:'బూడిద తెగులు',hi:'चूर्णिल आसिता'},a:{en:'Improve air flow between plants. Ask the officer about a sulphur spray.',te:'మొక్కల మధ్య గాలి ఆడేలా చేయండి. గంధకం పిచికారీ గురించి అధికారిని అడగండి.',hi:'पौधों के बीच हवा आने दें। सल्फर छिड़काव के बारे में अधिकारी से पूछें।'}}
+];
+/* Government schemes. Rules change: every card says to confirm. */
+const SCH=[
+{id:'pmkisan',n:'PM-KISAN',m:a=>a.q1,g:{en:'₹6,000 a year, paid in three instalments to your bank account.',te:'సంవత్సరానికి ₹6,000, మూడు విడతలుగా బ్యాంక్ ఖాతాలో.',hi:'साल में ₹6,000, तीन किस्तों में बैंक खाते में।'},w:{en:'Farmer families with farm land in their name. Income-tax payers and some professionals cannot apply.',te:'తమ పేరుపై వ్యవసాయ భూమి ఉన్న రైతు కుటుంబాలు. ఆదాయపు పన్ను చెల్లించేవారు అర్హులు కారు.',hi:'जिन किसान परिवारों के नाम पर खेती की ज़मीन है। आयकर देने वाले पात्र नहीं।'},d:{en:'Aadhaar, land record (pattadar passbook), bank account linked to Aadhaar',te:'ఆధార్, పట్టాదారు పాసుపుస్తకం, ఆధార్ లింక్ బ్యాంక్ ఖాతా',hi:'आधार, ज़मीन का रिकॉर्ड, आधार से जुड़ा बैंक खाता'},p:{en:'pmkisan.gov.in, or a Common Service Centre (Mee Seva)',te:'pmkisan.gov.in లేదా మీ సేవ కేంద్రం',hi:'pmkisan.gov.in या जन सेवा केंद्र (CSC)'},u:'https://pmkisan.gov.in'},
+{id:'pmfby',n:'PM Fasal Bima Yojana',m:a=>true,g:{en:'Crop insurance for losses from drought, flood, pests and disease. You pay 2% (kharif), 1.5% (rabi) or 5% (horticulture and commercial crops) of the insured amount.',te:'కరువు, వరద, పురుగులు, తెగుళ్ల నష్టానికి పంట బీమా. మీరు బీమా మొత్తంలో 2% (ఖరీఫ్), 1.5% (రబీ), 5% (ఉద్యాన/వాణిజ్య పంటలు) కడతారు.',hi:'सूखा, बाढ़, कीट और रोग से नुकसान का फसल बीमा। आप बीमा राशि का 2% (खरीफ), 1.5% (रबी) या 5% (बागवानी/व्यावसायिक) देते हैं।'},w:{en:'All farmers, including tenant farmers.',te:'కౌలు రైతులతో సహా అందరు రైతులు.',hi:'बटाईदार सहित सभी किसान।'},d:{en:'Aadhaar, bank account, land record or tenancy paper, sowing certificate',te:'ఆధార్, బ్యాంక్ ఖాతా, భూమి/కౌలు పత్రం, విత్తిన ధృవపత్రం',hi:'आधार, बैंक खाता, ज़मीन/बटाई का कागज़, बुवाई प्रमाण'},p:{en:'Your bank, a Common Service Centre, or pmfby.gov.in, before the cut-off date',te:'గడువు ముందు మీ బ్యాంక్, మీ సేవ లేదా pmfby.gov.in',hi:'अंतिम तिथि से पहले बैंक, CSC या pmfby.gov.in'},u:'https://pmfby.gov.in'},
+{id:'kcc',n:'Kisan Credit Card',m:a=>a.q2,g:{en:'Crop loan at low interest. With the government\u2019s interest support and repayment on time, the cost is about 4% a year on eligible amounts.',te:'తక్కువ వడ్డీకి పంట రుణం. ప్రభుత్వ వడ్డీ సహాయం, సమయానికి చెల్లింపుతో అర్హత మొత్తంపై సుమారు 4% వడ్డీ.',hi:'कम ब्याज पर फसल ऋण। सरकारी ब्याज सहायता और समय पर भुगतान से पात्र राशि पर लगभग 4% सालाना।'},w:{en:'Farmers, tenant farmers and sharecroppers.',te:'రైతులు, కౌలు రైతులు.',hi:'किसान, बटाईदार और काश्तकार।'},d:{en:'Aadhaar, land record or tenancy paper, photo, bank account',te:'ఆధార్, భూమి/కౌలు పత్రం, ఫోటో, బ్యాంక్ ఖాతా',hi:'आधार, ज़मीन/बटाई का कागज़, फोटो, बैंक खाता'},p:{en:'Any bank, cooperative bank or rural bank',te:'ఏ బ్యాంక్, సహకార బ్యాంక్ లేదా గ్రామీణ బ్యాంక్',hi:'कोई भी बैंक, सहकारी बैंक या ग्रामीण बैंक'},u:'https://www.myscheme.gov.in/schemes/kcc'},
+{id:'pmksy',n:'Per Drop More Crop (PMKSY)',m:a=>!a.q5,g:{en:'Subsidy on drip and sprinkler systems. Small and marginal farmers get a higher share. The exact percent depends on your state.',te:'డ్రిప్, స్ప్రింక్లర్‌పై సబ్సిడీ. చిన్న, సన్నకారు రైతులకు ఎక్కువ. ఖచ్చితమైన శాతం రాష్ట్రాన్ని బట్టి.',hi:'ड्रिप और स्प्रिंकलर पर सब्सिडी। छोटे किसानों को ज़्यादा। सही प्रतिशत राज्य पर निर्भर।'},w:{en:'Farmers with land and a water source.',te:'భూమి, నీటి వనరు ఉన్న రైతులు.',hi:'ज़मीन और पानी के स्रोत वाले किसान।'},d:{en:'Aadhaar, land record, water source proof, quotation from approved company',te:'ఆధార్, భూమి పత్రం, నీటి వనరు రుజువు, ఆమోదిత కంపెనీ కొటేషన్',hi:'आधार, ज़मीन का कागज़, पानी के स्रोत का प्रमाण, मान्य कंपनी का कोटेशन'},p:{en:'District horticulture or agriculture office',te:'జిల్లా ఉద్యాన లేదా వ్యవసాయ కార్యాలయం',hi:'ज़िला उद्यान या कृषि कार्यालय'},u:'https://pmksy.gov.in'},
+{id:'shc',n:'Soil Health Card',m:a=>true,g:{en:'Free soil test with fertilizer advice for your field.',te:'మీ పొలానికి ఉచిత మట్టి పరీక్ష, ఎరువుల సలహా.',hi:'आपके खेत की मुफ़्त मिट्टी जांच और खाद की सलाह।'},w:{en:'All farmers.',te:'అందరు రైతులు.',hi:'सभी किसान।'},d:{en:'Aadhaar, land details',te:'ఆధార్, భూమి వివరాలు',hi:'आधार, ज़मीन का विवरण'},p:{en:'Agriculture Extension Officer or soil testing lab',te:'వ్యవసాయ విస్తరణ అధికారి (AEO) లేదా మట్టి పరీక్ష ల్యాబ్',hi:'कृषि विस्तार अधिकारी या मिट्टी जांच लैब'},u:'https://soilhealth.dac.gov.in'},
+{id:'enam',n:'e-NAM online market',m:a=>true,g:{en:'Sell to buyers from many markets online and get paid to your bank.',te:'ఆన్‌లైన్‌లో అనేక మార్కెట్ల కొనుగోలుదారులకు అమ్మి, బ్యాంకులో డబ్బు పొందండి.',hi:'ऑनलाइन कई मंडियों के खरीदारों को बेचें, पैसा बैंक में।'},w:{en:'Farmers and FPOs selling at an e-NAM market.',te:'e-NAM మార్కెట్‌లో అమ్మే రైతులు, FPOలు.',hi:'e-NAM मंडी में बेचने वाले किसान और FPO।'},d:{en:'Aadhaar, bank account, mobile number',te:'ఆధార్, బ్యాంక్ ఖాతా, మొబైల్ నంబర్',hi:'आधार, बैंक खाता, मोबाइल नंबर'},p:{en:'Your market yard office or enam.gov.in',te:'మీ మార్కెట్ యార్డ్ కార్యాలయం లేదా enam.gov.in',hi:'मंडी कार्यालय या enam.gov.in'},u:'https://enam.gov.in'},
+{id:'kusum',n:'PM-KUSUM solar pump',m:a=>a.q1,g:{en:'Subsidy for a solar pump, so you pay less for power and diesel.',te:'సోలార్ పంపుకు సబ్సిడీ, కరెంట్/డీజిల్ ఖర్చు తగ్గుతుంది.',hi:'सोलर पंप पर सब्सिडी, बिजली/डीज़ल का खर्च कम।'},w:{en:'Farmers with their own land; rules differ by state.',te:'సొంత భూమి ఉన్న రైతులు; రాష్ట్రాన్ని బట్టి నియమాలు.',hi:'अपनी ज़मीन वाले किसान; नियम राज्य अनुसार।'},d:{en:'Aadhaar, land record, bank account',te:'ఆధార్, భూమి పత్రం, బ్యాంక్ ఖాతా',hi:'आधार, ज़मीन का कागज़, बैंक खाता'},p:{en:'State renewable energy agency',te:'రాష్ట్ర పునరుత్పాదక ఇంధన సంస్థ',hi:'राज्य अक्षय ऊर्जा एजेंसी'},u:'https://pmkusum.mnre.gov.in'},
+{id:'rb',n:'Rythu Bharosa (Telangana)',m:a=>a.q1,g:{en:'Investment support from the Telangana government per acre each season. Amount and rules change; confirm with your officer.',te:'ప్రతి సీజన్ ఎకరాకు తెలంగాణ ప్రభుత్వ పెట్టుబడి సాయం. మొత్తం, నియమాలు మారుతాయి; అధికారితో నిర్ధారించుకోండి.',hi:'तेलंगाना सरकार से हर सीज़न प्रति एकड़ निवेश सहायता। राशि और नियम बदलते हैं; अधिकारी से पुष्टि करें।'},w:{en:'Telangana farmers with land records.',te:'భూమి రికార్డులు ఉన్న తెలంగాణ రైతులు.',hi:'ज़मीन रिकॉर्ड वाले तेलंगाना के किसान।'},d:{en:'Pattadar passbook, Aadhaar, bank account',te:'పట్టాదారు పాసుపుస్తకం, ఆధార్, బ్యాంక్ ఖాతా',hi:'पट्टादार पासबुक, आधार, बैंक खाता'},p:{en:'Agriculture Extension Officer (AEO) or Rythu Vedika',te:'వ్యవసాయ విస్తరణ అధికారి (AEO) లేదా రైతు వేదిక',hi:'कृषि विस्तार अधिकारी या रायतु वेदिका'},u:''},
+{id:'rbima',n:'Rythu Bima (Telangana)',m:a=>a.q1&&a.q4,g:{en:'Life insurance of ₹5 lakh for the farmer\u2019s family, with the premium paid by the state. Confirm it is open this year.',te:'రైతు కుటుంబానికి ₹5 లక్షల జీవిత బీమా, ప్రీమియం ప్రభుత్వం కడుతుంది. ఈ సంవత్సరం అమలులో ఉందో నిర్ధారించుకోండి.',hi:'किसान परिवार के लिए ₹5 लाख का जीवन बीमा, प्रीमियम राज्य देता है। इस साल चालू है, पुष्टि करें।'},w:{en:'Telangana land-owning farmers aged 18 to 59.',te:'18 నుండి 59 ఏళ్ల తెలంగాణ భూ యజమాని రైతులు.',hi:'18 से 59 साल के ज़मीन वाले तेलंगाना किसान।'},d:{en:'Pattadar passbook, Aadhaar, nominee details',te:'పట్టాదారు పాసుపుస్తకం, ఆధార్, నామినీ వివరాలు',hi:'पट्टादार पासबुक, आधार, नामिनी का विवरण'},p:{en:'Agriculture Extension Officer (AEO)',te:'వ్యవసాయ విస్తరణ అధికారి (AEO)',hi:'कृषि विस्तार अधिकारी'},u:''}
+];
+const LOANS=[{id:'kcc',n:{en:'Kisan Credit Card',te:'కిసాన్ క్రెడిట్ కార్డ్',hi:'किसान क्रेडिट कार्ड'},r:4},{id:'coop',n:{en:'Cooperative society / PACS',te:'సహకార సంఘం / PACS',hi:'सहकारी समिति / PACS'},r:7},{id:'gold',n:{en:'Bank gold loan',te:'బ్యాంక్ బంగారు రుణం',hi:'बैंक गोल्ड लोन'},r:9},{id:'mfi',n:{en:'Microfinance',te:'మైక్రోఫైనాన్స్',hi:'माइक्रोफाइनेंस'},r:24},{id:'ml',n:{en:'Private moneylender',te:'ప్రైవేట్ వడ్డీ వ్యాపారి',hi:'निजी साहूकार'},r:36}];
+const KCAT={seed:{en:'Seed',te:'విత్తనం',hi:'बीज'},fert:{en:'Fertilizer',te:'ఎరువు',hi:'खाद'},pest:{en:'Pesticide',te:'పురుగుమందు',hi:'कीटनाशक'},labour:{en:'Labour',te:'కూలీ',hi:'मज़दूरी'},water:{en:'Water / power',te:'నీరు / కరెంట్',hi:'पानी / बिजली'},transport:{en:'Transport',te:'రవాణా',hi:'ढुलाई'},rent:{en:'Land lease',te:'కౌలు',hi:'ज़मीन किराया'},sale:{en:'Crop sale',te:'పంట అమ్మకం',hi:'फसल बिक्री'},subsidy:{en:'Subsidy / scheme',te:'సబ్సిడీ / పథకం',hi:'सब्सिडी / योजना'},other:{en:'Other',te:'ఇతర',hi:'अन्य'}};
+/* ============ 4. App state, saved on this phone ============ */
+Object.assign(T,{
+aiOff:['AI is not set up yet. Open Settings to turn it on.','AI ఇంకా సెట్ కాలేదు. సెట్టింగ్స్‌లో ఆన్ చేయండి.','AI अभी सेट नहीं है। सेटिंग्स में चालू करें।'],
+aiSet:['AI settings','AI సెట్టింగ్స్','AI सेटिंग्स'],cloudAI:['Online AI (best answers, needs internet)','ఆన్‌లైన్ AI (మంచి జవాబులు, ఇంటర్నెట్ అవసరం)','ऑनलाइन AI (सबसे अच्छे जवाब, इंटरनेट चाहिए)'],
+server:['AI server address','AI సర్వర్ చిరునామా','AI सर्वर का पता'],appToken:['App password for the server (if you set one)','సర్వర్ యాప్ పాస్‌వర్డ్ (పెట్టి ఉంటే)','सर्वर का ऐप पासवर्ड (अगर रखा है)'],
+orKey:['Or a Gemini API key, only for testing on your own phone','లేదా Gemini API కీ, మీ ఫోన్‌లో పరీక్షకు మాత్రమే','या Gemini API कुंजी, सिर्फ़ अपने फ़ोन पर जांच के लिए'],
+offAI:['Offline AI (works without internet)','ఆఫ్‌లైన్ AI (ఇంటర్నెట్ లేకుండా)','ऑफ़लाइन AI (बिना इंटरनेट)'],offSmall:['Small model: faster, smaller download','చిన్న మోడల్: వేగంగా, తక్కువ డౌన్‌లోడ్','छोटा मॉडल: तेज़, कम डाउनलोड'],offBig:['Bigger model: better answers, needs a stronger phone','పెద్ద మోడల్: మంచి జవాబులు, శక్తివంతమైన ఫోన్ అవసరం','बड़ा मॉडल: बेहतर जवाब, मज़बूत फ़ोन चाहिए'],
+download:['Download offline AI (use Wi-Fi)','ఆఫ్‌లైన్ AI డౌన్‌లోడ్ (Wi-Fi వాడండి)','ऑफ़लाइन AI डाउनलोड करें (Wi-Fi से)'],offReady:['Offline AI is ready on this phone','ఆఫ్‌లైన్ AI ఈ ఫోన్‌లో సిద్ధం','ऑफ़लाइन AI इस फ़ोन पर तैयार है'],
+noGpu:['This phone or browser cannot run offline AI. Use the latest Chrome on a newer phone.','ఈ ఫోన్/బ్రౌజర్‌లో ఆఫ్‌లైన్ AI పనిచేయదు. కొత్త ఫోన్‌లో తాజా Chrome వాడండి.','यह फ़ोन/ब्राउज़र ऑफ़लाइन AI नहीं चला सकता। नए फ़ोन पर नया Chrome इस्तेमाल करें।'],
+offNote:['Offline AI is smaller and less accurate. It cannot read photos or search the web.','ఆఫ్‌లైన్ AI చిన్నది, తక్కువ ఖచ్చితం. ఫోటోలు చదవలేదు, వెబ్‌లో వెతకలేదు.','ऑफ़लाइन AI छोटा और कम सटीक है। फोटो नहीं पढ़ सकता, वेब पर नहीं खोज सकता।'],
+needNet:['This needs internet and online AI.','దీనికి ఇంటర్నెట్, ఆన్‌లైన్ AI అవసరం.','इसके लिए इंटरनेट और ऑनलाइन AI चाहिए।'],offline:['No internet. Saved data and offline tools still work.','ఇంటర్నెట్ లేదు. సేవ్ అయిన సమాచారం, ఆఫ్‌లైన్ సాధనాలు పనిచేస్తాయి.','इंटरनेट नहीं है। सेव डेटा और ऑफ़लाइन टूल चलते रहेंगे।'],
+install:['Install app on this phone','ఈ ఫోన్‌లో యాప్ ఇన్‌స్టాల్ చేయండి','इस फ़ोन पर ऐप इंस्टॉल करें'],backup:['Save a backup file','బ్యాకప్ ఫైల్ సేవ్ చేయండి','बैकअप फ़ाइल सेव करें'],restore:['Restore from backup file','బ్యాకప్ ఫైల్ నుండి తిరిగి పొందండి','बैकअप फ़ाइल से वापस लाएं'],dataT:['My data','నా సమాచారం','मेरा डेटा'],
+testAI:['Test AI','AI పరీక్షించండి','AI जांचें'],loadingAI:['Loading offline AI…','ఆఫ్‌లైన్ AI లోడ్ అవుతోంది…','ऑफ़लाइन AI लोड हो रहा है…'],usingOff:['Offline AI','ఆఫ్‌లైన్ AI','ऑफ़लाइन AI'],openSet:['Open AI settings','AI సెట్టింగ్స్ తెరవండి','AI सेटिंग्स खोलें']
+});
+const DEF=()=>({v:1,lang:'te',fs:1,hc:false,simple:false,autoRead:false,vib:true,rate:0.9,aiSpeak:true,
+profile:{done:false,name:'',village:'',district:'',crop:'tomato',acres:2,irr:'drip',sow:addDays(today(),-62)},
+device:{mode:'sim',url:'',valveUrl:'',interval:10},
+ai:{endpoint:'',token:'',key:'',model:'gemini-flash-latest',offModel:'Qwen3.5-0.8B-q4f16_1-MLC',offReady:false},
+water:{auto:true,thr:35,mins:20,rainSkip:true,log:[]},
+done:{},shops:[],contacts:[],khata:[],buyers:[],
+dose:{src:'sensor',n:'',p:'',k:'',price:{u:266.5,d:1350,m:1700},usual:{u:'',d:'',m:''}},
+mkt:{qty:10,rate:30,com:4,ham:20,alert:'',list:[{n:'Bowenpally',km:38,p:''},{n:'Gudimalkapur',km:42,p:''},{n:'Local trader',km:0,p:''}],live:null},
+loan:{amt:50000,mo:6},quiz:{},wx:null,chat:[]});
+const merge=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))merge(a[k],b[k]);else if(b[k]!==undefined)a[k]=b[k]}return a};
+S=DEF();
+try{const raw=localStorage.getItem('panta.v1');if(raw)merge(S,JSON.parse(raw))}catch(e){}
+const hot=null;
+let saveT;
+const save=()=>{try{cloudSave()}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('panta.v1',JSON.stringify({...S,_at:Date.now(),chat:S.chat.slice(-30),khata:S.khata.slice(-1000)}))}catch(e){}},400)};
+try{navigator.storage?.persist?.()}catch(e){}
+
+/* ============ 5. Voice (phone's own speech engine) ============ */
+let speaking=false;
+const LC={en:'en-IN',te:'te-IN',hi:'hi-IN'};
+const vib=()=>{if(S.vib)try{navigator.vibrate?.(25)}catch(e){}};
+const setSpk=on=>{speaking=on;const b=$('#sayAll');if(b){b.innerHTML=ic(on?'stop':'spk');b.setAttribute('aria-label',on?t('stopTalk'):t('listen'))}};
+function say(text){
+  text=String(text||'').replace(/\s+/g,' ').trim();if(!text)return;stopSay();
+  if(!('speechSynthesis' in window)){toast(t('noVoice'));return}
+  const vs=speechSynthesis.getVoices(),v=vs.find(x=>x.lang===LC[S.lang])||vs.find(x=>x.lang?.startsWith(S.lang));
+  if(!v&&S.lang!=='en')toast(LNAME[S.lang]+' voice: Settings › Google Text-to-speech › install '+LNAME[S.lang]);
+  /* Long text is read in sentences so phones do not cut it off */
+  const parts=text.match(/[^.!?।\n]+[.!?।]?/g)||[text];setSpk(true);
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang=LC[S.lang];u.rate=S.rate;if(v)u.voice=v;if(i===parts.length-1)u.onend=u.onerror=()=>setSpk(false);speechSynthesis.speak(u)});
+}
+function stopSay(){try{speechSynthesis.cancel()}catch(e){}setSpk(false)}
+try{speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+let rec=null;
+function listen(btn,onFinal,onPartial){
+  if(rec){rec.stop();return}
+  const done=()=>{rec=null;btn?.classList.remove('on');btn?.setAttribute('aria-label',t('holdSpeak'))};
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast(t('noVoice'));return}
+  btn?.classList.add('on');btn?.setAttribute('aria-label',t('listening'));stopSay();
+  try{const r=new SR();r.lang=LC[S.lang];r.interimResults=true;r.continuous=false;let fin='';
+    r.onresult=e=>{let s='';fin='';for(const x of e.results){if(x.isFinal)fin+=x[0].transcript;else s+=x[0].transcript}onPartial?.(fin+s)};
+    r.onend=()=>{done();if(fin.trim())onFinal(fin.trim())};r.onerror=e=>{done();if(e.error!=='no-speech'&&e.error!=='aborted')toast(t('noVoice'))};
+    rec={stop:()=>r.stop()};r.start()}catch(e){done();toast(t('noVoice'))}
+}
+
+/* ============ 5b. AI: online (your server, or a key for testing) and offline (on the phone) ============ */
+const LANGFULL={en:'simple English',te:'simple Telugu (Telugu script)',hi:'simple Hindi (Devanagari script)'};
+const cloudReady=()=>navigator.onLine&&!!(window.CLOUD?.uid||S.ai.endpoint||S.ai.key);
+const aiOn=()=>!!(window.CLOUD?.uid||S.ai.endpoint||S.ai.key||S.ai.offReady);
+const WEBLLM='https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.88/+esm';
+let ENG=null,engP=null,engModel='';
+async function offlineEngine(onProg){
+  if(!navigator.gpu)throw {code:'nogpu'};
+  if(ENG&&engModel===S.ai.offModel)return ENG;
+  if(!engP){engModel=S.ai.offModel;engP=(async()=>{const wl=await import(WEBLLM);ENG=await wl.CreateMLCEngine(engModel,{initProgressCallback:p=>{OFFP.text=p.text;OFFP.pct=Math.round((p.progress||0)*100);onProg?.(p);const e=$('#offProg');if(e)e.textContent=`${OFFP.pct}% · ${p.text}`}});return ENG})().finally(()=>{engP=null})}
+  return engP;
+}
+const OFFP={pct:0,text:''};
+/* One call to Gemini; the same code runs in worker.js on your server */
+async function gemini(key,model,{prompt,json,search,image}){
+  const parts=[{text:prompt}];if(image)parts.push({inline_data:{mime_type:image.mime,data:image.data}});
+  const body={contents:[{role:'user',parts}]};
+  if(search)body.tools=[{google_search:{}}];else if(json)body.generationConfig={responseMimeType:'application/json'};
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===429?'rate_limited':'error',message:j.error?.message};
+  const c=j.candidates?.[0];return{text:(c?.content?.parts||[]).map(p=>p.text||'').join('').trim(),sources:(c?.groundingMetadata?.groundingChunks||[]).map(g=>g.web).filter(Boolean).map(w=>({url:w.uri,title:w.title}))};
+}
+async function cloud(req){
+  if(window.CLOUD?.uid)return PC.ai(req);
+  if(S.ai.endpoint){const r=await fetch(S.ai.endpoint.replace(/\/$/,'')+'/ai',{method:'POST',headers:{'Content-Type':'application/json',...(S.ai.token?{'x-app-token':S.ai.token}:{})},body:JSON.stringify(req)});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status===429?'rate_limited':'error',message:j.error};return j}
+  return gemini(S.ai.key,S.ai.model||'gemini-flash-latest',req);
+}
+const blobTo64=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(b)});
+const unthink=s=>String(s).replace(/<think>[\s\S]*?(<\/think>|$)/g,'').trim();
+/* ask(prompt,{webSearch,images,onText,json}) -> {text,sources,offline} */
+async function ask(prompt,opts={}){
+  const search=!!opts.webSearch,img=opts.images?.[0];
+  if(cloudReady()){
+    const req={prompt,json:!!opts.json,search};if(img)req.image={mime:img.type||'image/jpeg',data:await blobTo64(img)};
+    const r=await cloud(req);opts.onText?.({text:r.text});return r;
+  }
+  if(search||img)throw {code:'net'};
+  if(!S.ai.offReady)throw {code:navigator.onLine?'off':'net'};
+  opts.onText?.({text:t('loadingAI')});
+  const eng=await offlineEngine();
+  const out=await eng.chat.completions.create({messages:[{role:'user',content:prompt+(opts.json?'\nReply with JSON only.':'')}],stream:true,temperature:0.4,max_tokens:opts.json?300:420,extra_body:{enable_thinking:false}});
+  let text='';for await(const ch of out){text+=ch.choices?.[0]?.delta?.content||'';opts.onText?.({text:unthink(text)})}
+  return{text:unthink(text),sources:[],offline:true};
+}
+function parseJSON(s){s=unthink(s).replace(/```(json)?/g,'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)throw {code:'error'};return JSON.parse(s.slice(a,b+1))}
+async function askJSON(prompt,opts={}){const r=await ask(prompt,{...opts,json:!opts.webSearch,onText:null});const v=parseJSON(r.text);if(r.sources?.length&&!v.sources?.length)v.sources=r.sources;return v}
+const CAP={sample:{limits:async()=>({images:cloudReady()})}};
+function farmContext(){
+  const c=CROPS[S.profile.crop],sg=stageNow(),r=R.now;
+  return `Farmer: ${S.profile.name||'farmer'}, village ${S.profile.village||'-'}, district ${S.profile.district||'-'}, Telangana, India. Crop: ${c.n.en}, ${S.profile.acres} acres, ${S.profile.irr} irrigation, sown ${S.profile.sow} (day ${sg.day}, stage: ${STG[sg.key].n.en}). Today ${today()}.
+Field sensor now: soil moisture ${r.m.toFixed(0)}%, air ${r.t.toFixed(0)}°C, humidity ${r.h.toFixed(0)}%, N ${r.n.toFixed(0)} mg/kg (${lvl('n',r.n)}), P ${r.p.toFixed(0)} mg/kg (${lvl('p',r.p)}), K ${r.k.toFixed(0)} mg/kg (${lvl('k',r.k)}), pH ${r.ph.toFixed(1)}, EC ${r.ec.toFixed(2)} dS/m. Valve ${R.valve?'open':'closed'}. Auto watering ${S.water.auto?'on below '+S.water.thr+'%':'off'}.
+Weather next days: ${(S.wx?.days||sampleWx()).slice(0,3).map(d=>`${d.label}: ${d.tmax}°/${d.tmin}°, rain chance ${d.rain}%`).join('; ')}.`;
+}
+const RULES=()=>`You are Panta, a kind farm assistant for a small farmer in India. Always reply in ${LANGFULL[S.lang]}. Use short sentences and everyday words, no jargon, no markdown, no lists with symbols; at most 6 short lines. Give practical steps with amounts per acre where useful. For any pesticide or chemical, say to follow the label and confirm with the local agriculture officer; never give a mixing dose for a banned or highly toxic chemical. If you are not sure, say so. Never invent prices, scheme amounts or phone numbers.`;
+const srcHtml=src=>src?.length?`<div class="src small"><b>${t('sources')}:</b> ${src.filter(s=>/^https?:\/\//.test(s.url)).slice(0,4).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title||s.url)}</a>`).join(' · ')}</div>`:'';
+/* ============ 6. SENSOR SLOT: plug your ESP32 in here ============
+   Reading format (JSON):  {"m":42,"t":29,"h":61,"n":98,"p":8,"k":70,"ph":6.6,"ec":0.6}
+     m = soil moisture %, t = air °C, h = air humidity %, n/p/k = mg/kg, ph, ec = dS/m. Missing keys keep the last value.
+   Modes:
+     sim      : built-in demo sensor (works everywhere)
+     http     : GET  device.url        -> reading JSON   (ESP32 web server, or any https endpoint)
+     firebase : GET  device.url+'.json'-> reading JSON   (Firebase Realtime Database path the ESP32 writes to)
+     manual   : farmer types readings on the Settings screen
+   Valve: POST device.valveUrl with {"valve":"on","minutes":20} or {"valve":"off"}  (firebase: PUT to valveUrl+'.json')
+   From your own code or the browser console:  PANTA.push({m:40,n:110})  and  PANTA.onValve = (on,minutes)=>{...}
+   Note: inside Claude the page cannot reach other websites, so http/firebase work when you host this file yourself. */
+const R={now:{m:44,t:29,h:58,n:96,p:8,k:72,ph:6.7,ec:0.6},hist:[],valve:false,left:0,status:'sim',at:Date.now()};
+(()=>{let m=52;for(let i=48;i>0;i--){m=m-0.9+(i%14===0?14:0);R.hist.push({at:Date.now()-i*30*60e3,m:Math.max(30,Math.min(62,m))})}R.now.m=R.hist[R.hist.length-1].m})();
+const PANTA=window.PANTA={push(o){Object.assign(R.now,Object.fromEntries(Object.entries(o).filter(([k,v])=>k in R.now&&isFinite(+v)).map(([k,v])=>[k,+v])));R.at=Date.now();R.hist.push({at:R.at,m:R.now.m});if(R.hist.length>200)R.hist.shift();tickUI()},onValve:null};
+async function readDevice(){
+  const d=S.device;if(d.mode==='sim'||d.mode==='manual'||d.mode==='cloud')return;
+  try{const url=d.mode==='firebase'?d.url.replace(/\/?$/,'')+'.json':d.url;const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw 0;PANTA.push(await r.json());R.status='live'}catch(e){R.status='offline'}
+}
+async function sendValve(on,minutes,why){
+  PANTA.onValve?.(on,minutes);try{cloudValve(on,minutes,why)}catch(e){}if(S.device.mode==='cloud')return true;const d=S.device;if(d.mode==='sim'||d.mode==='manual'||!d.valveUrl)return true;
+  try{const fb=d.mode==='firebase';const r=await fetch(fb?d.valveUrl.replace(/\/?$/,'')+'.json':d.valveUrl,{method:fb?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(on?{valve:'on',minutes}:{valve:'off'})});return r.ok}catch(e){toast(t('error'));return false}
+}
+function valve(on,minutes=S.water.mins,why='manual'){
+  if(on===R.valve)return;sendValve(on,minutes,why);R.valve=on;R.left=on?minutes:0;
+  if(on){S.water.log.unshift({at:Date.now(),min:minutes,why,start:R.now.m});S.water.log=S.water.log.slice(0,40);save()}
+  toast(t(on?'watering':'wStop'));vib();tickUI();
+}
+function simStep(){
+  if(S.device.mode==='cloud'&&R.valve){/* the real device runs the timer */}
+  if(S.device.mode==='sim'){const n=R.now,hr=new Date().getHours();
+    n.t=24+7*Math.sin((hr-9)/24*2*Math.PI)+Math.random()*.6;n.h=Math.max(30,Math.min(90,80-(n.t-22)*2.4+Math.random()*2));
+    n.m+=R.valve?1.6:-(0.22+Math.max(0,n.t-28)*0.02);n.m=Math.max(18,Math.min(70,n.m));
+    n.n+=R.valve?0:-.01;n.ec=0.55+Math.random()*.1;R.at=Date.now();R.hist.push({at:R.at,m:n.m});if(R.hist.length>200)R.hist.shift();R.status='sim'}
+  if(R.valve){R.left-=1;if(R.left<=0||R.now.m>=Math.min(68,S.water.thr+25))valve(false)}
+  else if(S.water.auto&&R.now.m<S.water.thr&&!(S.water.rainSkip&&rainLikely()))valve(true,S.water.mins,'auto');
+  if(S.mkt.alert&&S.mkt.live){const best=Math.max(...S.mkt.live.markets.map(x=>+x.modal||0));if(best>=+S.mkt.alert&&!R.alerted){R.alerted=1;toast(t('priceHit'))}}
+  tickUI();
+}
+/* Demo time: each step is one minute of farm time, every 3 seconds */
+setInterval(simStep,3000);
+let pollT=null;const repoll=()=>{clearInterval(pollT);if(S.device.mode==='http'||S.device.mode==='firebase'){readDevice();pollT=setInterval(readDevice,Math.max(3,+S.device.interval||10)*1000)}};repoll();
+
+/* Levels: limits from Indian soil fertility ratings (kg/ha converted to mg/kg, 15 cm depth) */
+const LIM={m:[S=>S.water.thr,70],n:[125,250],p:[4.5,11],k:[49,125],ph:[6,7.8],ec:[0,1],t:[10,35],h:[30,85]};
+function lvl(k,v){const l=LIM[k];if(!l)return'ok';const lo=typeof l[0]==='function'?l[0](S):l[0];return v<lo?'low':v>l[1]?'high':'ok'}
+const stTag=(k,v)=>{const L=lvl(k,v);return `<span class="st ${L}">${ic(L==='ok'?'check':'alert',14)} ${t(L)}</span>`};
+function stageNow(){const c=CROPS[S.profile.crop],day=Math.max(0,daysBetween(S.profile.sow,today()));let i=c.st.findIndex(s=>day>=s[1]&&day<s[2]);if(i<0)i=day<c.st[0][1]?0:c.st.length-1;return{i,key:c.st[i][0],day,total:c.st[c.st.length-1][2]}}
+function sampleWx(){const base=[[31,19,10,'sun'],[30,20,20,'sun'],[28,19,65,'rain'],[29,18,30,'sun'],[31,19,10,'sun']];return base.map((b,i)=>{const d=addDays(today(),i);const [y,m,dd]=d.split('-').map(Number);return{date:d,label:i?new Date(y,m-1,dd).toLocaleDateString(LC[S.lang],{weekday:'short'}):t('today'),tmax:b[0],tmin:b[1],rain:b[2],icon:b[3]}})}
+const rainLikely=()=>((S.wx?.days||sampleWx())[0]?.rain||0)>=60;
+/* ============ 7. Screens ============ */
+const FMT={m:v=>v.toFixed(0)+'%',t:v=>v.toFixed(0)+'°C',h:v=>v.toFixed(0)+'%',n:v=>v.toFixed(0),p:v=>v.toFixed(0),k:v=>v.toFixed(0),ph:v=>v.toFixed(1),ec:v=>v.toFixed(2)};
+const UNIT={n:'mg/kg',p:'mg/kg',k:'mg/kg',ec:'dS/m'};
+const LBL={m:'moisture',t:'temp',h:'hum',n:'N',p:'Pp',k:'K',ph:'ph',ec:'ec'};
+const tile=(k,hero)=>`<div class="tile"><span class="small">${t(LBL[k])}</span><b data-live="${k}">${FMT[k](R.now[k])}</b>${UNIT[k]?`<span class="small mute">${UNIT[k]}</span>`:''}<span data-stl="${k}">${stTag(k,R.now[k])}</span></div>`;
+const spk=id=>`<button class="spk" data-act="say" data-for="${id}" aria-label="${t('listen')}">${ic('spk')}</button>`;
+const head=(title,id,sub='')=>`<div class="hd"><div><h2 id="${id}h">${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${spk(id)}</div>`;
+const pageTitle=(k,sub='')=>`<div class="row" style="justify-content:space-between"><div><h1 class="pg" tabindex="-1">${t(k)}</h1>${sub?`<p class="sub">${sub}</p>`:''}</div></div>`;
+const sw=(path,label,desc='')=>{const on=!!get(path);return `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><b>${label}</b>${desc?`<p class="sub">${desc}</p>`:''}</div><button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-act="tog" data-p="${path}"></button></div>`};
+const get=p=>p.split('.').reduce((o,k)=>o?.[k],S);
+const setp=(p,v)=>{const ks=p.split('.');const last=ks.pop();const o=ks.reduce((o,k)=>o[k],S);o[last]=v};
+const field=(path,label,type='text',extra='')=>`<div><label for="f_${path.replace(/\W/g,'_')}">${label}</label><input id="f_${path.replace(/\W/g,'_')}" type="${type}" value="${esc(get(path))}" data-b="${path}" ${type==='number'?'inputmode="decimal"':''} ${extra}></div>`;
+const cropOpts=sel=>Object.entries(CROPS).map(([k,c])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(tl(c.n))}</option>`).join('');
+const irrOpts=sel=>['drip','sprinkler','flood','rainfed'].map(k=>`<option value="${k}" ${k===sel?'selected':''}>${t(k)}</option>`).join('');
+const aiNote=()=>aiOn()?(!navigator.onLine?`<p class="alert small">${ic('wifi',18)} ${t('offline')}</p>`:''):`<div class="alert b small">${ic('spark',18)}<div style="flex:1"><p>${t('aiOff')}</p><button class="btn alt" data-act="go" data-to="setup" style="margin-top:6px">${ic('gear')} ${t('openSet')}</button></div></div>`;
+const MODS=[['sell','trend'],['field','leaf'],['water','drop'],['dose','flask'],['spray','bug'],['crop','cal'],['doctor','bug'],['weather','sun'],['market','trend'],['money','rupee'],['schemes','doc'],['loans','bank'],['ask','spark'],['help','phone'],['setup','gear']];
+
+function alerts(){const r=R.now,a=[];
+  if(lvl('m',r.m)==='low')a.push(['r','drop',t('dry')+` (${r.m.toFixed(0)}%)`]);
+  if(lvl('n',r.n)==='low')a.push(['','flask',t('nLow')]);
+  if(rainLikely())a.push(['b','rain',t('rainSoon')]);
+  if(r.t>35)a.push(['','sun',t('hot')]);
+  if(!a.length)a.push(['g','check',t('allGood')]);return a}
+const litres=min=>Math.round(min*(+S.profile.acres||1)*133);
+
+const V={};
+V.start=()=>`<div class="card hero" style="padding:22px"><h1 class="pg" tabindex="-1">${t('welcome')}</h1><p>${t('pickLang')}</p>
+<div class="grid">${LANGS.map(l=>`<button class="btn ${S.lang===l?'warn':'alt'} big" data-act="setLang" data-l="${l}" aria-pressed="${S.lang===l}">${LNAME[l]}</button>`).join('')}</div></div>
+<form class="card" id="startF">${head(t('tellUs'),'st1')}
+${field('profile.name',t('name'))}${field('profile.village',t('village'))}${field('profile.district',t('district'))}
+<label for="f_crop">${t('cropN')}</label><select id="f_crop" data-b="profile.crop">${cropOpts(S.profile.crop)}</select>
+${field('profile.acres',t('area'),'number','min="0.1" step="0.1"')}
+<label for="f_irr">${t('irr')}</label><select id="f_irr" data-b="profile.irr">${irrOpts(S.profile.irr)}</select>
+${field('profile.sow',t('sow'),'date')}
+<button class="btn big" type="submit">${t('start')}</button>
+<button class="btn ghost" type="button" data-act="demo">${t('tryDemo')}</button></form>`;
+
+V.home=()=>{const c=CROPS[S.profile.crop],sg=stageNow(),r=R.now,w=(S.wx?.days||sampleWx())[0],stg=STG[sg.key];
+return `<section class="card hero" id="hm"><div class="hd"><div><h1 class="pg" tabindex="-1">${t('hello')}, ${esc(S.profile.name||'')} ${t('garu')}</h1>
+<p class="sub">${esc(S.profile.village||'')} · ${esc(tl(c.n))} · ${num(S.profile.acres,1)} ${t('acres')} · ${t('day')} ${sg.day}, ${esc(tl(stg.n))}</p></div>${spk('hm')}</div>
+<div class="row"><span class="tb" style="cursor:default">${ic(w.icon==='rain'?'rain':'sun')} ${w.tmax}° · ${w.rain}% ${t('rainCh')}</span><span class="tb" style="cursor:default" id="devst">${ic('wifi')} ${R.status==='sim'?t('simMode'):t('live')}</span></div>
+<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${tile('m')}${tile('n')}${tile('k')}</div>
+<div class="tile" style="flex-direction:row;align-items:center;gap:10px">${ic('drop')}<div><b style="font-size:1rem" id="vline">${R.valve?t('valveIsOn'):`${t('nextWater')}: ${t('whenDry')} ${S.water.thr}%`}</b><p class="small">${S.water.auto?t('auto')+' ✓':''}</p></div></div></section>
+${window.CLOUD?.uid?`<section class="card" id="hs"><div class="row" style="justify-content:space-between"><div><h2 style="font-size:1.1rem">${t('sell')}</h2><p class="sub">${CLOUD.lots.filter(l=>l.status==='open').length} ${t('st_open')} · ${CLOUD.bids.filter(b=>b.status==='pending').length} ${t('offers')}</p></div><button class="btn warn" data-act="go" data-to="sell">${ic('trend')} ${t('sell')}</button></div></section>`:''}${INST.e?`<button class="btn warn big" data-act="install">${ic('plus')} ${t('install')}</button>`:''}<section class="card" id="al">${head(t('alerts'),'al')}${alerts().map(a=>`<div class="alert ${a[0]}">${ic(a[1])}<span>${esc(a[2])}</span></div>`).join('')}</section>
+<section class="card" id="ad">${head(t('advice'),'ad')}${aiNote()}<div id="advOut" class="chat"></div><button class="btn warn" data-act="adv" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('getAdvice')}</button></section>
+<section class="card" id="tk">${head(t('tasks'),'tk',tl(stg.n))}${taskList(sg)}</section>
+<section class="card adv">${head(t('quick'),'qk')}<div class="grid">${MODS.map(([k,i])=>`<button class="btn alt" data-act="go" data-to="${k}" style="justify-content:flex-start">${ic(i)} ${t(k)}</button>`).join('')}</div></section>`};
+const taskList=sg=>`<ul class="lst">${STG[sg.key].t.map((x,i)=>{const id=`${S.profile.crop}|${S.profile.sow}|${sg.key}|${i}`;return `<li><input type="checkbox" id="tk${i}" data-act="task" data-id="${esc(id)}" ${S.done[id]?'checked':''}><label for="tk${i}" style="margin:0;font-weight:500${S.done[id]?';text-decoration:line-through;opacity:.7':''}">${esc(tl(x))}</label></li>`}).join('')}</ul>`;
+
+V.field=()=>`${pageTitle('field',`${t('updated')}: <span data-live="at">${new Date(R.at).toLocaleTimeString(LC[S.lang],{hour:'2-digit',minute:'2-digit'})}</span>`)}
+<section class="card" id="fs">${head(t('sensors'),'fs')}<div class="grid">${['m','t','h','n','p','k','ph','ec'].map(k=>tile(k)).join('')}</div></section>
+<section class="card" id="ch">${head(t('last7'),'ch')}<svg class="ch" id="chart" role="img" aria-label="${t('last7')}"></svg><p class="sub">- - - ${t('thr')} ${S.water.thr}%</p></section>
+<section class="card" id="dv">${head(t('dev'),'dv')}<p><b id="devst">${R.status==='sim'?t('simMode'):R.status==='live'?t('live'):'Offline'}</b></p><p class="sub">${S.device.mode==='sim'?t('sampleNote'):esc(S.device.url)}</p><button class="btn alt" data-act="go" data-to="setup">${ic('gear')} ${t('openDevice')}</button></section>`;
+
+V.water=()=>`${pageTitle('water')}
+<section class="card" id="wv"><button id="vbtn" class="btn big ${R.valve?'red':''}" data-act="valve">${ic(R.valve?'stop':'drop',28)} <span id="vtxt">${R.valve?t('valveOff'):t('valveOn')}</span></button>
+<p class="sub" id="vstat">${R.valve?`${t('valveIsOn')} · ${R.left} min`:t('valveIsOff')}</p>
+<div class="grid">${tile('m')}${tile('t')}</div></section>
+<section class="card" id="wa">${head(t('auto'),'wa',t('autoDesc'))}${sw('water.auto',t('auto'))}
+<label for="thr">${t('thr')}: <b id="thrV">${S.water.thr}%</b></label><input id="thr" type="range" min="15" max="60" step="1" value="${S.water.thr}" data-b="water.thr" data-show="thrV" data-suf="%">
+<label for="wmins">${t('mins')}: <b id="minV">${S.water.mins}</b></label><input id="wmins" type="range" min="5" max="90" step="5" value="${S.water.mins}" data-b="water.mins" data-show="minV">
+${sw('water.rainSkip',t('rainSkip'))}</section>
+<section class="card" id="wl">${head(t('wlog'),'wl')}<ul class="lst">${S.water.log.length?S.water.log.slice(0,10).map(l=>`<li><span class="ico">${ic('drop')}</span><div><b>${new Date(l.at).toLocaleString(LC[S.lang],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</b><p class="sub">${l.min} min · ${l.why==='auto'?t('auto'):'manual'} · ${num(litres(l.min))} ${t('litres')}</p></div></li>`).join(''):`<li class="sub">-</li>`}</ul></section>`;
+
+function doseCalc(){const c=CROPS[S.profile.crop],a=+S.profile.acres||1,ha=a*0.4047,d=S.dose;
+  const v=d.src==='sensor'?{n:R.now.n,p:R.now.p,k:R.now.k}:{n:(+d.n||0)/2.24,p:(+d.p||0)/2.24,k:(+d.k||0)/2.24};
+  const f=k=>({low:1.25,ok:1,high:0.75})[lvl(k,v[k])];
+  const N=c.rdf[0]*ha*f('n'),P=c.rdf[1]*ha*f('p'),K=c.rdf[2]*ha*f('k');
+  const dap=P/0.46,urea=Math.max(0,N-dap*0.18)/0.46,mop=K/0.6;
+  const cost=urea/45*d.price.u+dap/50*d.price.d+mop/50*d.price.m;
+  const sg=stageNow(),weeks=Math.max(4,Math.round((CROPS[S.profile.crop].st.slice(-1)[0][1]-35)/7));
+  const usual=(+d.usual.u||0)*d.price.u+(+d.usual.d||0)*d.price.d+(+d.usual.m||0)*d.price.m;
+  return{v,N,P,K,urea,dap,mop,cost,weeks,usual,lv:{n:lvl('n',v.n),p:lvl('p',v.p),k:lvl('k',v.k)}}}
+V.dose=()=>{const d=doseCalc(),S2=S.dose,drip=S.profile.irr==='drip';
+return `${pageTitle('doseT')}
+<section class="card" id="di">${field('profile.acres',t('area'),'number','min="0.1" step="0.1" data-rr')}
+<label>${t('soilSrc')}</label><div class="row"><button class="chip" aria-pressed="${S2.src==='sensor'}" data-act="set" data-p="dose.src" data-v="sensor">${t('fromSensor')}</button><button class="chip" aria-pressed="${S2.src==='card'}" data-act="set" data-p="dose.src" data-v="card">${t('fromCard')}</button></div>
+${S2.src==='card'?`<div class="g2">${field('dose.n','N kg/ha','number','data-rr')}${field('dose.p','P kg/ha','number','data-rr')}${field('dose.k','K kg/ha','number','data-rr')}</div>`:''}
+<div class="row">${['n','p','k'].map(k=>`<span>${t(LBL[k])} ${stTag(k,d.v[k])}</span>`).join('')}</div></section>
+<section class="card hero" id="dn">${head(t('need'),'dn',`${esc(tl(CROPS[S.profile.crop].n))} · ${num(S.profile.acres,1)} ${t('acres')}`)}
+<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['Urea',d.urea,45],['DAP',d.dap,50],['MOP',d.mop,50]].map(([n,kg,b])=>`<div class="tile"><span class="small">${n}</span><b>${num(kg)} kg</b><span class="small">≈ ${num(kg/b,1)} ${t('bags')}</span></div>`).join('')}</div>
+<p><b>${t('cost')}: ${rs(d.cost)}</b></p></section>
+<section class="card" id="dsch">${head(t('stageTasks'),'dsch')}<table><tr><th></th><th class="n">Urea</th><th class="n">DAP</th><th class="n">MOP</th></tr>
+<tr><td>${t('basal')}</td><td class="n">${num(d.urea*.25)} kg</td><td class="n">${num(d.dap)} kg</td><td class="n">${num(d.mop*.5)} kg</td></tr>
+${drip?`<tr><td>${t('weekly')} × ${d.weeks}</td><td class="n">${num(d.urea*.75/d.weeks,1)} kg</td><td class="n">0</td><td class="n">${num(d.mop*.5/d.weeks,1)} kg</td></tr>`:`<tr><td>${t('topDress')}</td><td class="n">${num(d.urea*.375)} kg ×2</td><td class="n">0</td><td class="n">${num(d.mop*.25)} kg ×2</td></tr>`}</table>
+<button class="btn alt" data-act="applied">${ic('check')} ${t('applied')}</button><p class="sub">${t('doseNote')}</p></section>
+<section class="card adv" id="dsv">${head(t('saving'),'dsv')}<p class="sub">${t('usual')}</p><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${field('dose.usual.u','Urea','number','data-rr')}${field('dose.usual.d','DAP','number','data-rr')}${field('dose.usual.m','MOP','number','data-rr')}</div>
+${d.usual>d.cost?`<div class="alert g">${ic('rupee')}<span><b>${t('saving')}: ${rs(d.usual-d.cost)}</b> · ${t('overuse')}</span></div>`:''}
+<p class="sub">${t('bagPrice')}</p><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${field('dose.price.u','Urea ₹/45kg','number','data-rr')}${field('dose.price.d','DAP ₹/50kg','number','data-rr')}${field('dose.price.m','MOP ₹/50kg','number','data-rr')}</div></section>`};
+
+V.crop=()=>{const c=CROPS[S.profile.crop],sg=stageNow();
+return `${pageTitle('crop',`${t('day')} ${sg.day} ${t('of')} ~${sg.total}`)}
+<section class="card"><div class="g2"><div><label for="cc">${t('cropN')}</label><select id="cc" data-b="profile.crop" data-rr>${cropOpts(S.profile.crop)}</select></div><div>${field('profile.sow',t('sow'),'date','data-rr')}</div></div></section>
+<section class="card" id="cs">${head(t('stage'),'cs',esc(tl(STG[sg.key].n)))}<div class="steps" role="list">${c.st.map((s,i)=>`<div role="listitem" class="${i<sg.i?'done':i===sg.i?'now':''}" ${i===sg.i?'aria-current="step"':''}><b>${esc(tl(STG[s[0]].n))}</b><br><span class="small">${t('day')} ${s[1]}–${s[2]}</span></div>`).join('')}</div>
+<div class="bar"><i style="width:${Math.min(100,sg.day/sg.total*100)}%"></i></div></section>
+<section class="card" id="ct">${head(t('stageTasks'),'ct')}${taskList(sg)}${sg.i<c.st.length-1?`<p class="sub"><b>${t('more')}:</b> ${esc(tl(STG[c.st[sg.i+1][0]].n))} — ${esc(tl(STG[c.st[sg.i+1][0]].t[0]))}</p>`:''}</section>
+<section class="card" id="cb">${head(t('seedTips'),'cb')}<ul class="lst">${SEEDTIPS.map(x=>`<li><span class="ico o">${ic('check')}</span><span>${esc(tl(x))}</span></li>`).join('')}</ul></section>
+<section class="card adv" id="sh">${head(t('shops'),'sh')}${listEditor('shops')}</section>`};
+const listEditor=key=>`<ul class="lst">${S[key].map((x,i)=>`<li><span class="ico">${ic(key==='buyers'?'trend':key==='shops'?'sprout':'phone')}</span><div style="flex:1"><b>${esc(x.n)}</b><p class="sub">${esc(x.ph||'')}</p></div><button class="spk" data-act="del" data-k="${key}" data-i="${i}" aria-label="Delete ${esc(x.n)}">${ic('trash')}</button></li>`).join('')}</ul>
+<form class="g2" data-add="${key}"><div><label for="${key}N">${t('name')}</label><input id="${key}N" name="n" required></div><div><label for="${key}P">${t('phoneN')}</label><input id="${key}P" name="ph" inputmode="tel"></div><button class="btn alt" type="submit">${ic('plus')} ${t('add')}</button></form>`;
+
+V.doctor=()=>`${pageTitle('doctor')}
+<section class="card" id="dc">${head(t('docT'),'dc')}${aiNote()}
+<label class="btn warn big" for="leaf" style="margin:0">${ic('cam',28)} ${t('photo')}</label><input id="leaf" type="file" accept="image/*" capture="environment" class="hide" data-act-change="leaf">
+<div id="leafOut" class="chat"></div></section>
+<section class="card" id="sy">${head(t('orPick'),'sy')}<div class="row">${SYM.map(x=>`<button class="chip" aria-pressed="false" data-act="sym" data-id="${x.id}">${esc(tl(x.s))}</button>`).join('')}</div><div id="symOut" class="chat"></div><p class="alert small">${ic('alert',18)} ${t('expert')}</p></section>`;
+
+V.weather=()=>{const days=S.wx?.days||sampleWx();
+return `${pageTitle('wT',esc([S.profile.village,S.profile.district].filter(Boolean).join(', ')))}
+<section class="card" id="wx"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))">${days.map(d=>`<div class="tile" style="align-items:center;text-align:center"><b style="font-size:1rem">${esc(d.label)}</b>${ic(d.icon==='rain'?'rain':'sun',32)}<b>${esc(d.tmax)}°</b><span class="small mute">${esc(d.tmin)}°</span><span class="st ${d.rain>=60?'high':d.rain>=30?'low':'ok'}">${ic('drop',14)} ${esc(d.rain)}%</span></div>`).join('')}</div>
+<p class="sub">${S.wx?t('fetched'):t('sample')}</p>${S.wx?srcHtml(S.wx.sources):''}
+<button class="btn warn" data-act="wxLive" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('getLive')}</button></section>
+<section class="card" id="wa2">${head(t('wAdvice'),'wa2')}<div id="wxAdv"><ul class="lst">${alerts().map(a=>`<li><span class="ico ${a[0]==='r'?'r':a[0]==='b'?'b':'o'}">${ic(a[1])}</span><span>${esc(a[2])}</span></li>`).join('')}</ul></div>
+<button class="btn alt" data-act="wxAdv" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('wAdvice')}</button></section>`};
+
+function mktRows(){const c=CROPS[S.profile.crop],m=S.mkt;return m.list.map((x,i)=>{const p=+x.p||c.price;const gross=p*m.qty*100;const netv=gross-(+x.km||0)*m.rate-gross*m.com/100-m.ham*m.qty;return{...x,i,p,net:netv,sample:!+x.p}})}
+V.market=()=>{const rows=mktRows(),best=rows.reduce((a,b)=>b.net>a.net?b:a,rows[0]),mx=Math.max(...rows.map(r=>r.net),1),m=S.mkt;
+return `${pageTitle('mT',esc(tl(CROPS[S.profile.crop].n)))}
+<section class="card" id="mk">${field('mkt.qty',t('qty'),'number','min="0" step="0.5" data-rr')}
+<ul class="lst">${rows.map(r=>`<li style="flex-wrap:wrap"><div style="flex:1 1 140px"><input aria-label="${t('market')} ${r.i+1}" value="${esc(r.n)}" data-b="mkt.list.${r.i}.n"><div class="g2" style="margin-top:6px"><label class="small" style="margin:0">${t('price')}<input type="number" inputmode="decimal" placeholder="${r.p}" value="${esc(r.sample?'':r.p)}" data-b="mkt.list.${r.i}.p" data-rr></label><label class="small" style="margin:0">${t('km')}<input type="number" inputmode="decimal" placeholder="0" value="${esc(r.km)}" data-b="mkt.list.${r.i}.km" data-rr></label></div></div>
+<div style="flex:1 1 140px"><p class="small">${t('net')}</p><b class="big" style="font-size:1.3rem">${rs(r.net)}</b> ${r===best?`<span class="st ok">${ic('check',14)} ${t('best')}</span>`:''}<div class="bar ${r===best?'':'o'}"><i style="width:${Math.max(4,r.net/mx*100)}%"></i></div></div>
+<button class="spk" data-act="del" data-k="mkt.list" data-i="${r.i}" aria-label="Delete">${ic('trash')}</button></li>`).join('')}</ul>
+${rows.some(r=>r.sample)?`<p class="sub">${t('sampleNote')}: ${t('price')} ${CROPS[S.profile.crop].price}</p>`:''}
+<button class="btn ghost" data-act="mktAdd">${ic('plus')} ${t('addMarket')}</button></section>
+<section class="card" id="ml">${aiNote()}<div class="row"><button class="btn warn" data-act="prices" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('getPrices')}</button><button class="btn alt" data-act="sell" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('sellAdvice')}</button></div><div id="mOut" class="chat"></div>${m.live?`<p class="sub">${t('fetched')} ${esc(m.live.date||'')}</p>${srcHtml(m.live.sources)}`:''}</section>
+<section class="card adv"><div class="g2">${field('mkt.rate',t('transport'),'number','data-rr')}${field('mkt.com',t('commission'),'number','data-rr')}${field('mkt.ham',t('hamali'),'number','data-rr')}${field('mkt.alert',t('priceAlert'),'number')}</div></section>
+<section class="card adv" id="by">${head(t('buyers'),'by')}${listEditor('buyers')}</section>`};
+
+V.money=()=>{const k=S.khata,sp=k.filter(x=>x.kind==='expense').reduce((a,b)=>a+ +b.amt,0),er=k.filter(x=>x.kind==='income').reduce((a,b)=>a+ +b.amt,0),pf=er-sp;
+const byc={};k.filter(x=>x.kind==='expense').forEach(x=>byc[x.cat]=(byc[x.cat]||0)+ +x.amt);const mx=Math.max(1,...Object.values(byc));
+return `${pageTitle('kT')}
+<section class="card hero" id="kt"><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="tile"><span class="small">${t('spent')}</span><b>${rs(sp)}</b></div><div class="tile"><span class="small">${t('earned')}</span><b>${rs(er)}</b></div><div class="tile"><span class="small">${pf>=0?t('profit'):t('loss')}</span><b>${rs(Math.abs(pf))}</b></div></div></section>
+<section class="card" id="ka">${head(t('addEntry'),'ka')}
+<button class="btn warn" data-act="kVoice" id="kMic">${ic('mic')} ${t('byVoice')}</button><div id="kConf"></div>
+<form id="kF" class="g2"><div class="row" style="grid-column:1/-1"><button type="button" class="chip" aria-pressed="${(R.kind||'expense')==='expense'}" data-act="kind" data-v="expense">${t('expense')}</button><button type="button" class="chip" aria-pressed="${R.kind==='income'}" data-act="kind" data-v="income">${t('income')}</button></div>
+<div><label for="kAmt">${t('amount')}</label><input id="kAmt" name="amt" type="number" inputmode="decimal" required min="1"></div>
+<div><label for="kCat">${t('cat')}</label><select id="kCat" name="cat">${Object.entries(KCAT).map(([c,n])=>`<option value="${c}">${esc(tl(n))}</option>`).join('')}</select></div>
+<div><label for="kDate">${t('date')}</label><input id="kDate" name="date" type="date" value="${today()}"></div>
+<div><label for="kNote">${t('note')}</label><input id="kNote" name="note"></div>
+<button class="btn" type="submit" style="grid-column:1/-1">${ic('plus')} ${t('save')}</button></form></section>
+${Object.keys(byc).length?`<section class="card adv" id="kb">${head(t('byCat'),'kb')}${Object.entries(byc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div><div class="row" style="justify-content:space-between"><span>${esc(tl(KCAT[c]||KCAT.other))}</span><b>${rs(v)}</b></div><div class="bar o"><i style="width:${v/mx*100}%"></i></div></div>`).join('')}</section>`:''}
+<section class="card" id="kl"><ul class="lst">${k.length?[...k].reverse().slice(0,40).map(x=>`<li><span class="ico ${x.kind==='income'?'':'o'}">${ic(x.kind==='income'?'trend':'rupee')}</span><div style="flex:1"><b>${x.kind==='income'?'+':'−'}${rs(x.amt)}</b> · ${esc(tl(KCAT[x.cat]||KCAT.other))}<p class="sub">${esc(x.date)} ${esc(x.note||'')}</p></div><button class="spk" data-act="kDel" data-id="${esc(x.id)}" aria-label="Delete">${ic('trash')}</button></li>`).join(''):`<li class="sub">-</li>`}</ul></section>`};
+
+V.schemes=()=>{const q=S.quiz,ans=Object.keys(q).length>=5,el=SCH.filter(s=>s.m(q));
+const card=s=>`<details class="tile" style="gap:6px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px"><span class="ico">${ic('doc')}</span><b>${esc(s.n)}</b></summary><p><b>${t('youGet')}:</b> ${esc(tl(s.g))}</p><p><b>${t('who')}:</b> ${esc(tl(s.w))}</p><p><b>${t('docs')}:</b> ${esc(tl(s.d))}</p><p><b>${t('where')}:</b> ${esc(tl(s.p))}</p>${s.u?`<a href="${s.u}" target="_blank" rel="noopener" class="small">${esc(s.u.replace('https://',''))}</a>`:''}</details>`;
+return `${pageTitle('sT')}
+<section class="card" id="sq">${head(t('quiz'),'sq')}${['q1','q2','q3','q4','q5'].map(k=>`<div><p><b>${t(k)}</b></p><div class="row"><button class="chip" aria-pressed="${q[k]===true}" data-act="quiz" data-q="${k}" data-v="1">${t('yes')}</button><button class="chip" aria-pressed="${q[k]===false}" data-act="quiz" data-q="${k}" data-v="0">${t('no')}</button></div></div>`).join('')}</section>
+${ans?`<section class="card" id="se">${head(t('eligible')+` (${el.length})`,'se')}${el.map(card).join('')}</section>`:''}
+<section class="card" id="so">${head(ans?t('others'):t('schemes'),'so')}${(ans?SCH.filter(s=>!el.includes(s)):SCH).map(card).join('')}</section>
+<section class="card" id="sl">${aiNote()}<button class="btn warn" data-act="schAI" ${aiOn()?'':'disabled'}>${ic('spark')} ${t('latest')}</button><div id="sOut" class="chat"></div></section>`};
+
+V.loans=()=>{const L=S.loan,rows=LOANS.map(l=>({...l,r:+(L['r_'+l.id]??l.r),i:0})).map(l=>({...l,i:L.amt*l.r/100*L.mo/12})),mx=Math.max(...rows.map(r=>r.i),1);
+return `${pageTitle('lT')}
+<section class="card"><div class="g2">${field('loan.amt',t('loanAmt'),'number','data-rr')}${field('loan.mo',t('months'),'number','min="1" data-rr')}</div></section>
+<section class="card" id="lo">${head(t('interest'),'lo')}${rows.map(r=>`<div style="display:flex;flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between"><b>${esc(tl(r.n))}</b><b>${rs(r.i)}</b></div><div class="bar ${r.id==='kcc'||r.id==='coop'?'':'o'}"><i style="width:${Math.max(2,r.i/mx*100)}%"></i></div><label class="small mute" style="font-weight:400;margin:0">${t('rate')} <input type="number" inputmode="decimal" style="width:90px;min-height:44px;display:inline-block" value="${r.r}" data-b="loan.r_${r.id}" data-rr aria-label="${t('rate')} ${esc(tl(r.n))}"></label></div>`).join('')}
+<div class="alert g">${ic('bank')}<span>${t('kccTip')}</span></div><p class="sub">${t('rateNote')}</p></section>`};
+
+V.ask=()=>`${pageTitle('aT')}${aiNote()}
+<section class="chat" id="chat" aria-live="polite">${S.chat.map(m=>`<div class="msg ${m.r==='u'?'me':'ai'}">${esc(m.c)}</div>`).join('')}</section>
+${S.chat.length?'':`<section class="card"><p class="sub">${t('tryAsk')}</p><div class="row">${[{en:'Should I water today?',te:'ఈరోజు నీళ్లు పెట్టాలా?',hi:'क्या आज पानी देना चाहिए?'},{en:'My tomato leaves are yellow. What to do?',te:'టమాటా ఆకులు పసుపు అవుతున్నాయి. ఏం చేయాలి?',hi:'टमाटर की पत्तियां पीली हैं। क्या करूं?'},{en:'Turn on water for 15 minutes',te:'15 నిమిషాలు నీళ్లు పెట్టు',hi:'15 मिनट पानी चालू करो'},{en:'I spent 800 rupees on labour today',te:'ఈరోజు కూలీకి 800 రూపాయలు ఖర్చు',hi:'आज मज़दूरी पर 800 रुपये खर्च हुए'},{en:'Which schemes can I get?',te:'నాకు ఏ పథకాలు వస్తాయి?',hi:'मुझे कौन सी योजनाएं मिल सकती हैं?'}].map(x=>`<button class="chip" data-act="sug">${esc(tl(x))}</button>`).join('')}</div></section>`}
+<section class="card" style="align-items:center;text-align:center"><button class="mic" id="aMic" data-act="aMic" aria-label="${t('holdSpeak')}">${ic('mic',36)}</button><p><b>${t('holdSpeak')}</b></p>
+<form id="aF" class="row" style="width:100%;flex-wrap:nowrap"><label for="aIn" class="hide">${t('typeQ')}</label><input id="aIn" placeholder="${t('typeQ')}" autocomplete="off"><button class="btn" type="submit" aria-label="${t('send')}">${ic('send')}</button></form>
+${sw('aiSpeak',t('autoSpeak'))}${S.chat.length?`<button class="btn ghost" data-act="chatClear">${ic('trash')} ${t('clear')}</button>`:''}</section>`;
+
+V.help=()=>`${pageTitle('hT')}
+<section class="card" id="hp"><ul class="lst">${[['kcc','1800-180-1551','18001801551'],['vistaar','155261','155261'],['emerg','112','112']].map(([k,n,tel])=>`<li><span class="ico ${k==='emerg'?'r':''}">${ic('phone')}</span><div style="flex:1"><b>${t(k)}</b><p class="big" style="font-size:1.3rem">${n}</p></div><a class="btn" href="tel:${tel}" aria-label="Call ${n}">${ic('phone')}</a></li>`).join('')}</ul></section>
+<section class="card" id="hc">${head(t('myContacts'),'hc')}${listEditor('contacts')}</section>`;
+
+V.setup=()=>{const d=S.device;return `${pageTitle('setup')}
+<section class="card" id="pf">${head(t('profile'),'pf')}${field('profile.name',t('name'))}<div class="g2">${field('profile.village',t('village'))}${field('profile.district',t('district'))}</div>
+<div class="g2"><div><label for="sc">${t('cropN')}</label><select id="sc" data-b="profile.crop">${cropOpts(S.profile.crop)}</select></div>${field('profile.acres',t('area'),'number')}</div>
+<div class="g2"><div><label for="si">${t('irr')}</label><select id="si" data-b="profile.irr">${irrOpts(S.profile.irr)}</select></div>${field('profile.sow',t('sow'),'date')}</div></section>
+<section class="card" id="dvc">${head(t('devT'),'dvc')}
+<label for="dm">${t('mode')}</label><select id="dm" data-b="device.mode" data-rr><option value="sim" ${d.mode==='sim'?'selected':''}>${t('simMode')}</option><option value="firebase" ${d.mode==='firebase'?'selected':''}>Firebase Realtime Database</option><option value="http" ${d.mode==='http'?'selected':''}>ESP32 / HTTP URL</option><option value="cloud" ${d.mode==='cloud'?'selected':''}>${t('cloudDev')}</option><option value="manual" ${d.mode==='manual'?'selected':''}>${t('manual')}</option></select>
+${d.mode==='http'||d.mode==='firebase'?`${field('device.url',d.mode==='firebase'?'Readings path, e.g. https://your-db.firebaseio.com/farm1/now':'Readings URL, e.g. http://192.168.1.50/data','url')}${field('device.valveUrl',d.mode==='firebase'?'Valve path, e.g. https://your-db.firebaseio.com/farm1/valve':'Valve URL, e.g. http://192.168.1.50/valve','url')}${field('device.interval','Refresh every (seconds)','number','min="3"')}
+<button class="btn alt" data-act="testDev">${ic('wifi')} ${t('test')}</button><p class="sub" id="testOut"></p>`:''}
+${d.mode==='manual'?`<form id="manF" class="grid">${['m','t','h','n','p','k','ph','ec'].map(k=>`<div><label for="mn_${k}">${t(LBL[k])}</label><input id="mn_${k}" name="${k}" type="number" step="any" inputmode="decimal" value="${FMT[k](R.now[k]).replace(/[^\d.]/g,'')}"></div>`).join('')}<button class="btn" type="submit">${t('save')}</button></form>`:''}
+<details class="adv"><summary style="min-height:44px;cursor:pointer">Developer: data format</summary><pre class="small" style="white-space:pre-wrap">Readings JSON: {"m":42,"t":29,"h":61,"n":98,"p":8,"k":70,"ph":6.6,"ec":0.6}
+Valve command: {"valve":"on","minutes":20} or {"valve":"off"}
+Console: PANTA.push({m:40}) · PANTA.onValve=(on,min)=>{}</pre></details></section>
+${window.CLOUD?.uid?`<section class="card" id="acct"><div class="alert g">${ic('check')}<span>${t('cloudOn')} · ${esc(CLOUD.phone)}</span></div><h2 style="font-size:1.1rem">${t('boxes')}</h2><ul class="lst">${CLOUD.devices.map(x=>`<li style="flex-wrap:wrap"><span class="ico">${ic('wifi')}</span><div style="flex:1 1 200px"><b>${esc(x.name)}</b><p class="sub">${t('lastSeen')}: ${x.last_seen?new Date(x.last_seen).toLocaleString():t('never')}</p><p class="small">${t('devCode')}: <code style="user-select:all">${esc(x.token)}</code></p></div><button class="btn ghost" data-act="copyTok" data-v="${esc(x.token)}">${t('copy')}</button></li>`).join('')}</ul><button class="btn alt" data-act="addBox">${ic('plus')} ${t('addBox')}</button><button class="btn ghost" data-act="signOut">${t('signOut')}</button></section>`:(window.PC?.live?`<section class="card"><button class="btn" data-act="toLogin">${t('signIn')}</button></section>`:'')}<section class="card" id="aiS">${head(t('aiSet'),'aiS')}
+<p><b>${t('cloudAI')}</b></p>${field('ai.endpoint',t('server')+' (https://…workers.dev)','url','placeholder="https://panta-ai.yourname.workers.dev"')}${field('ai.token',t('appToken'),'password','autocomplete="off"')}
+<details class="adv"><summary style="min-height:44px;cursor:pointer">${t('orKey')}</summary>${field('ai.key','Gemini API key','password','autocomplete="off"')}${field('ai.model','Model','text')}</details>
+<div class="row"><button class="btn alt" data-act="aiTest">${ic('spark')} ${t('testAI')}</button><span id="aiTestOut" class="sub"></span></div>
+<hr style="border:0;border-top:1px solid var(--line);width:100%">
+<p><b>${t('offAI')}</b></p><p class="sub">${t('offNote')}</p>
+${navigator.gpu?`<div class="row"><button class="chip" aria-pressed="${S.ai.offModel.startsWith('Qwen3.5-0.8B')}" data-act="offPick" data-v="Qwen3.5-0.8B-q4f16_1-MLC">${t('offSmall')}</button><button class="chip" aria-pressed="${S.ai.offModel.startsWith('Qwen3.5-2B')}" data-act="offPick" data-v="Qwen3.5-2B-q4f16_1-MLC">${t('offBig')}</button></div>
+${S.ai.offReady?`<div class="alert g">${ic('check')}<span>${t('offReady')}</span></div>`:''}<button class="btn warn" data-act="offDl">${ic('plus')} ${t('download')}</button><p class="sub" id="offProg" aria-live="polite">${OFFP.pct?OFFP.pct+'% · '+esc(OFFP.text):''}</p>`:`<p class="alert small">${ic('alert',18)} ${t('noGpu')}</p>`}</section>
+<section class="card" id="dataS">${head(t('dataT'),'dataS')}<div class="row">${INST.e?`<button class="btn" data-act="install">${ic('plus')} ${t('install')}</button>`:''}<button class="btn alt" data-act="backup">${ic('doc')} ${t('backup')}</button><label class="btn ghost" for="restoreF" style="margin:0">${ic('back')} ${t('restore')}</label><input id="restoreF" type="file" accept="application/json,.json" class="hide" data-act-change="restore"></div></section>
+<section class="card" id="ac">${a11yBody()}</section>
+<section class="card"><button class="btn red" data-act="reset">${ic('trash')} ${t('reset')}</button></section>`};
+
+V.more=()=>`${pageTitle('more')}<section class="card"><div class="grid">${MODS.map(([k,i])=>`<button class="btn alt big" data-act="go" data-to="${k}" style="justify-content:flex-start">${ic(i,26)} ${t(k)}</button>`).join('')}</div></section>`;
+
+function a11yBody(){return `<h2>${t('a11y')}</h2>
+<p><b>${t('lang')}</b></p><div class="row">${LANGS.map(l=>`<button class="chip" lang="${l}" aria-pressed="${S.lang===l}" data-act="setLang" data-l="${l}">${LNAME[l]}</button>`).join('')}</div>
+<p><b>${t('tsize')}</b></p><div class="row">${[[1,'A'],[1.2,'A+'],[1.4,'A++']].map(([v,l])=>`<button class="chip" aria-pressed="${S.fs===v}" data-act="fs" data-v="${v}" style="font-size:${v}rem">${l}</button>`).join('')}</div>
+${sw('hc',t('hc'))}${sw('simple',t('simple'))}${sw('autoRead',t('autoRead'))}${sw('vib',t('vib'))}
+<p><b>${t('speed')}</b></p><div class="row">${[[0.75,'slow'],[0.9,'normal'],[1.1,'1.1×']].map(([v,l])=>`<button class="chip" aria-pressed="${S.rate===v}" data-act="rate" data-v="${v}">${T[l]?t(l):l}</button>`).join('')}</div>`}
+/* ============ 8. Actions ============ */
+let toastT;
+function toast(m){const e=$('#toast');e.textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>e.textContent='',3500)}
+function applyPrefs(){const r=document.documentElement;r.lang=S.lang;r.style.setProperty('--fs',S.fs);r.toggleAttribute('data-hc',!!S.hc);r.toggleAttribute('data-simple',!!S.simple);$('#a11yBtn').innerHTML=ic('person')+' '+ic('lang');$('#a11yBtn').setAttribute('aria-label',t('a11y'));setSpk(speaking)}
+const go=v=>{if(location.hash.slice(1)===v)render();else location.hash=v};
+function bubble(box,cls,text){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;box.append(d);return d}
+const busy=(btn,on)=>{if(!btn)return;btn.disabled=on;if(on){btn.dataset.h=btn.innerHTML;btn.innerHTML=t('thinking')}else if(btn.dataset.h)btn.innerHTML=btn.dataset.h};
+const errMsg=e=>e?.code==='off'?t('aiOff'):e?.code==='net'?t('needNet'):e?.code==='nogpu'?t('noGpu'):e?.code==='rate_limited'?'⏳ '+t('error'):t('error')+(e?.message?' ('+String(e.message).slice(0,120)+')':'');
+const fail=(box,e)=>{bubble(box,'ai',errMsg(e))};
+const sayBtn=(box,text)=>{const b=document.createElement('button');b.className='btn alt';b.innerHTML=ic('spk')+' '+t('listen');b.onclick=()=>say(text);box.append(b)};
+
+async function aiText(btn,box,prompt,opts={}){
+  busy(btn,true);const d=bubble(box,'ai',t('thinking'));
+  try{const r=await ask(prompt,{...opts,onText:({text})=>{d.textContent=text}});d.textContent=r.text;if(r.sources?.length)d.insertAdjacentHTML('afterend',srcHtml(r.sources));sayBtn(box,r.text);if(S.aiSpeak)say(r.text);return r}
+  catch(e){d.remove();fail(box,e)}finally{busy(btn,false)}
+}
+const CHG={leaf:f=>leaf(f),restore:f=>restoreFile(f)},SUBMIT={};
+const A={
+  go:b=>go(b.dataset.to),
+  panel:()=>{$('#dlg').innerHTML=`<div class="dlg" data-act="closeDlg" data-self="1"><div class="bx" role="dialog" aria-modal="true" aria-label="${t('a11y')}">${a11yBody()}<button class="btn big" data-act="closeDlg">${t('close')}</button></div></div>`;$('#dlg .chip')?.focus()},
+  closeDlg:(b,e)=>{if(b.dataset.self&&e.target!==b)return;$('#dlg').innerHTML='';$('#a11yBtn').focus()},
+  setLang:b=>{S.lang=b.dataset.l;save();render();if($('#dlg').innerHTML)A.panel()},
+  fs:b=>{S.fs=+b.dataset.v;save();render();if($('#dlg').innerHTML)A.panel()},
+  rate:b=>{S.rate=+b.dataset.v;save();say(t('speed'));render();if($('#dlg').innerHTML)A.panel()},
+  tog:b=>{const p=b.dataset.p;setp(p,!get(p));save();if(p.startsWith('water'))simStep();render();if($('#dlg').innerHTML)A.panel()},
+  set:b=>{setp(b.dataset.p,b.dataset.v);save();render()},
+  sayScreen:()=>{if(speaking){stopSay();return}say($('#v').innerText.replace(/\n+/g,'. '))},
+  say:b=>{const el=document.getElementById(b.dataset.for);if(el)say(el.innerText.replace(/\n+/g,'. '))},
+  task:b=>{S.done[b.dataset.id]=b.checked;save();setTimeout(render,150)},
+  valve:()=>valve(!R.valve),
+  demo:()=>{Object.assign(S.profile,{name:'Ramu',village:'Chevella',district:'Rangareddy',crop:'tomato',acres:2,irr:'drip',sow:addDays(today(),-62),done:true});save();go('home')},
+  del:b=>{const arr=get(b.dataset.k);arr.splice(+b.dataset.i,1);save();render()},
+  mktAdd:()=>{S.mkt.list.push({n:t('market')+' '+(S.mkt.list.length+1),km:'',p:''});save();render()},
+  sym:b=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);const sel=[...document.querySelectorAll('[data-act=sym][aria-pressed=true]')].map(x=>x.dataset.id);
+    $('#symOut').innerHTML=SYM.filter(x=>sel.includes(x.id)).map(x=>`<div class="alert"><span class="ico o">${ic('bug')}</span><div><b>${esc(tl(x.d))}</b><p>${esc(tl(x.a))}</p></div></div>`).join('')},
+  quiz:b=>{S.quiz[b.dataset.q]=b.dataset.v==='1';save();render()},
+  kind:b=>{R.kind=b.dataset.v;document.querySelectorAll('[data-act=kind]').forEach(x=>x.setAttribute('aria-pressed',x===b))},
+  kDel:b=>{S.khata=S.khata.filter(x=>x.id!==b.dataset.id);save();render()},
+  kVoice:b=>listen(b,async txt=>{const box=$('#kConf');box.innerHTML='';let e;
+    try{e=await askJSON(`Turn this farmer's sentence into one farm account entry. Sentence: "${txt}". Categories: ${Object.keys(KCAT).join(', ')}. Return JSON {"kind":"expense" or "income","amount":number in rupees,"cat":one category,"note":"a few words in the farmer's own language"}.`,{modelTier:'quick'})}
+    catch(_){const n=+(txt.match(/\d[\d,]*/)?.[0]||'').replace(/,/g,'');e={kind:/sold|sale|అమ్మ|बेच|income|ఆదాయ|कमाई/i.test(txt)?'income':'expense',amount:n,cat:'other',note:txt}}
+    if(!(+e.amount>0)){toast(t('error'));return}
+    const ent={id:'e'+Date.now(),kind:e.kind==='income'?'income':'expense',amt:+e.amount,cat:KCAT[e.cat]?e.cat:'other',date:today(),note:String(e.note||txt).slice(0,80)};
+    box.innerHTML=`<div class="alert b"><div style="flex:1"><b>${t('confirm')}</b><p>${ent.kind==='income'?'+':'−'}${rs(ent.amt)} · ${esc(tl(KCAT[ent.cat]))} · ${esc(ent.note)}</p><div class="row"><button class="btn" data-act="kSave">${t('yesSave')}</button><button class="btn ghost" data-act="kNo">${t('cancel')}</button></div></div></div>`;R.pending=ent;say(t('confirm')+' '+(ent.kind==='income'?t('income'):t('expense'))+' '+ent.amt)},txt=>{$('#kConf').innerHTML=`<p class="sub">${esc(txt)}</p>`}),
+  kSave:()=>{if(R.pending){S.khata.push(R.pending);R.pending=null;save();toast(t('saved'));render()}},
+  kNo:()=>{R.pending=null;$('#kConf').innerHTML=''},
+  adv:b=>aiText(b,$('#advOut'),`${RULES()}\n\n${farmContext()}\n\nTell the farmer the 3 most important things to do on the farm today and why, using the sensor readings, crop stage and weather. Mention water, fertilizer and pests only if they matter today.`),
+  wxLive:async b=>{busy(b,true);try{const r=await askJSON(`Find the weather forecast for the next 5 days for ${S.profile.village||''} ${S.profile.district||'Rangareddy'}, Telangana, India. Return JSON {"days":[{"date":"YYYY-MM-DD","tmax":number °C,"tmin":number °C,"rain":number percent chance of rain}],"sources":[{"url":"","title":""}]}. Use real forecast data only.`,{webSearch:true});
+    const days=(r.days||[]).slice(0,5).map((d,i)=>{const [y,m,dd]=String(d.date).split('-').map(Number);return{date:d.date,label:i?new Date(y,m-1,dd).toLocaleDateString(LC[S.lang],{weekday:'short'}):t('today'),tmax:Math.round(+d.tmax),tmin:Math.round(+d.tmin),rain:Math.round(+d.rain||0),icon:(+d.rain||0)>=50?'rain':'sun'}}).filter(d=>isFinite(d.tmax));
+    if(days.length){S.wx={days,sources:r.sources||[],at:Date.now()};save();render()}else toast(t('error'))}catch(e){toast(errMsg(e))}finally{busy(b,false)}},
+  wxAdv:b=>{$('#wxAdv').innerHTML='';aiText(b,$('#wxAdv'),`${RULES()}\n\n${farmContext()}\n\nBased on the coming days' weather, what should this farmer do about watering, spraying and harvesting this week?`)},
+  prices:async b=>{busy(b,true);const c=CROPS[S.profile.crop].n.en;try{const r=await askJSON(`Find the latest wholesale mandi prices for ${c} near ${S.profile.district||'Rangareddy'} district, Telangana, India (for example Bowenpally, Gudimalkapur and other nearby market yards). Convert to rupees per kg. Return JSON {"date":"latest date of the prices","markets":[{"name":"","modal":number Rs per kg,"min":number,"max":number}],"sources":[{"url":"","title":""}]}. Only real reported prices.`,{webSearch:true});
+    const ms=(r.markets||[]).filter(m=>+m.modal>0).slice(0,6);if(!ms.length){toast(t('error'));return}
+    S.mkt.live={date:r.date,markets:ms,sources:r.sources||[]};
+    ms.forEach(m=>{const ex=S.mkt.list.find(x=>x.n.toLowerCase().includes(String(m.name).toLowerCase().split(' ')[0]));if(ex)ex.p=+(+m.modal).toFixed(1);else S.mkt.list.push({n:String(m.name).slice(0,40),km:'',p:+(+m.modal).toFixed(1)})});save();render()}
+    catch(e){toast(errMsg(e))}finally{busy(b,false)}},
+  sell:b=>aiText(b,$('#mOut'),`${RULES()}\n\n${farmContext()}\n\nThe farmer has ${S.mkt.qty} quintals of ${CROPS[S.profile.crop].n.en} to sell. Net money per market after transport, commission and loading: ${mktRows().map(r=>`${r.n}: Rs ${Math.round(r.net)} (price Rs ${r.p}/kg${r.sample?', sample price':''}, ${r.km||0} km)`).join('; ')}. Should the farmer sell now, where, or wait a few days? Consider that the crop may spoil. Be honest that prices can change.`),
+  schAI:b=>aiText(b,$('#sOut'),`${RULES()}\n\nFarmer in ${S.profile.district||'Rangareddy'}, Telangana. Find the latest news from the last 6 months about these schemes: PM-KISAN, PM Fasal Bima Yojana, Kisan Credit Card, Rythu Bharosa, Rythu Bima, and any new Telangana farmer scheme. Give dates, deadlines and amounts only if a source says so.`,{webSearch:true}),
+  aMic:b=>listen(b,txt=>{$('#aIn').value='';chat(txt)},txt=>{$('#aIn').value=txt}),
+  sug:b=>chat(b.textContent),
+  chatClear:()=>{S.chat=[];save();render()},
+  testDev:async()=>{const o=$('#testOut');o.textContent='…';await readDevice();o.textContent=R.status==='live'?'✓ '+t('live'):'✗ Offline';repoll()},
+  reset:b=>{if(b.dataset.sure){try{localStorage.removeItem('panta.v1')}catch(e){}S=DEF();save();location.hash='';render()}else{b.dataset.sure=1;b.innerHTML=ic('alert')+' '+t('confirm')}}
+};
+
+Object.assign(A,{applied:()=>{const d=doseCalc();[['Urea',d.urea*.25],['DAP',d.dap],['MOP',d.mop*.5]].forEach(([n,kg])=>{if(kg>0.5)logEvent('fertilizer',{item:n,qty:Math.round(kg),unit:'kg'})});toast(t('saved'))}});
+V.wait=()=>`<div class="card" style="align-items:center"><p>${t('thinking')}</p></div>`;
+/* AI assistant with actions it can take in the app */
+const TOOLS=()=>[
+ {name:'set_valve',description:'Open or close the drip irrigation valve on the farmer\u2019s field. Use only when the farmer asks to start or stop water.',inputSchema:{type:'object',properties:{on:{type:'boolean'},minutes:{type:'number'}},required:['on']},execute:i=>{valve(!!i.on,Math.max(1,Math.min(120,+i.minutes||S.water.mins)),'voice');return{valve:i.on?'open':'closed',minutes:i.on?R.left:0}}},
+ {name:'add_account_entry',description:'Record money the farmer spent or earned in their farm account book.',inputSchema:{type:'object',properties:{kind:{type:'string',enum:['expense','income']},amount:{type:'number'},category:{type:'string',enum:Object.keys(KCAT)},note:{type:'string'}},required:['kind','amount']},execute:i=>{if(!(+i.amount>0))throw new Error('bad amount');S.khata.push({id:'e'+Date.now(),kind:i.kind==='income'?'income':'expense',amt:+i.amount,cat:KCAT[i.category]?i.category:'other',date:today(),note:String(i.note||'').slice(0,80)});save();return{saved:true}}},
+ {name:'fertilizer_plan',description:'Get the calculated fertilizer need (urea, DAP, MOP in kg) for this farm from soil readings.',execute:()=>{const d=doseCalc();return{urea_kg:Math.round(d.urea),dap_kg:Math.round(d.dap),mop_kg:Math.round(d.mop),cost_rs:Math.round(d.cost),levels:d.lv}}},
+ {name:'eligible_schemes',description:'List government schemes in the app with who can apply.',execute:()=>SCH.map(s=>({name:s.n,benefit:s.g.en,who:s.w.en}))},
+ {name:'open_screen',description:'Open a screen of the app for the farmer.',inputSchema:{type:'object',properties:{screen:{type:'string',enum:Object.keys(V).filter(k=>k!=='start')}},required:['screen']},execute:i=>{setTimeout(()=>go(i.screen),1500);return{opened:i.screen}}}
+];
+const SCREENS=Object.keys(V).filter(k=>k!=='start');
+function runActions(list){const done=[];for(const a of (Array.isArray(list)?list:[]).slice(0,3)){
+  if(a.do==='valve'){valve(!!a.on,Math.max(1,Math.min(120,+a.minutes||S.water.mins)),'voice');done.push(a.on?t('watering'):t('wStop'))}
+  else if(a.do==='entry'&&+a.amount>0){S.khata.push({id:'e'+Date.now(),kind:a.kind==='income'?'income':'expense',amt:+a.amount,cat:KCAT[a.category]?a.category:'other',date:today(),note:String(a.note||'').slice(0,80)});save();done.push(t('saved')+': '+rs(a.amount))}
+  else if(a.do==='open'&&SCREENS.includes(a.screen)){setTimeout(()=>go(a.screen),1800);done.push('→ '+t(a.screen))}}return done}
+async function chat(q){
+  q=String(q||'').trim();if(!q)return;const box=$('#chat');if(!box)return;
+  S.chat.push({r:'u',c:q});bubble(box,'me',q);const d=bubble(box,'ai',t('thinking'));d.scrollIntoView({block:'end'});
+  const hist=S.chat.slice(-8).map(m=>(m.r==='u'?'Farmer: ':'Panta: ')+m.c).join('\n');
+  const d2=doseCalc();
+  const prompt=`${RULES()}
+If the farmer asks you to DO something in the app, add one last line exactly like: ACTIONS: [ ... ] using only these JSON objects:
+{"do":"valve","on":true,"minutes":15} to start water, {"do":"valve","on":false} to stop water,
+{"do":"entry","kind":"expense" or "income","amount":800,"category":one of ${Object.keys(KCAT).join('|')},"note":"few words"} to record money,
+{"do":"open","screen":one of ${SCREENS.join('|')}} to open a screen.
+Do not add the ACTIONS line for normal questions.
+
+${farmContext()}
+Fertilizer plan for the whole crop: urea ${Math.round(d2.urea)} kg, DAP ${Math.round(d2.dap)} kg, MOP ${Math.round(d2.mop)} kg.
+
+Conversation:
+${hist}
+Panta:`;
+  try{const r=await ask(prompt,{onText:({text})=>{d.textContent=text.replace(/ACTIONS:[\s\S]*$/,'').trim()}});
+    let text=r.text,acts=[];const m=text.match(/ACTIONS:\s*(\[[\s\S]*\])/);
+    if(m){try{acts=runActions(JSON.parse(m[1]))}catch(_){}text=text.slice(0,m.index).trim()}
+    d.textContent=(text||'✓')+(acts.length?'\n'+acts.join(' · '):'');if(r.offline)d.insertAdjacentHTML('afterbegin',`<span class="aiTag">${t('usingOff')}</span><br>`);
+    S.chat.push({r:'a',c:text});save();if(S.aiSpeak&&text)say(text)}
+  catch(e){d.textContent=errMsg(e);
+    const k=q.toLowerCase();const hit=SCREENS.find(v=>[T[v]?.[0],T[v]?.[1],T[v]?.[2]].some(w=>w&&k.includes(String(w).toLowerCase().split(' ')[0])));if(hit){d.textContent+=' → '+t(hit);setTimeout(()=>go(hit),1200)}}
+  d.scrollIntoView({block:'end'});
+}
+
+/* Leaf photo to AI */
+async function leaf(file){
+  const box=$('#leafOut');box.innerHTML='';if(!file)return;
+  const url=URL.createObjectURL(file);box.insertAdjacentHTML('beforeend',`<img src="${url}" alt="Leaf photo" style="max-width:100%;max-height:260px;border-radius:14px;object-fit:cover">`);
+  const d=bubble(box,'ai',t('checking'));
+  try{if(!cloudReady())throw {code:aiOn()?'net':'off'};
+    const bmp=await createImageBitmap(file);const s=Math.min(1,1024/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=bmp.width*s;cv.height=bmp.height*s;cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.85));
+    const r=await askJSON(`${RULES()}\n\n${farmContext()}\n\nLook at this photo of the farmer's ${CROPS[S.profile.crop].n.en} plant. Identify the most likely problem (disease, pest, nutrient shortage, water stress, or healthy). If the photo is unclear, say so. Return JSON with all text in ${LANGFULL[S.lang]}: {"problem":"","sure":"low"|"medium"|"high","signs":"what you see in one sentence","do_now":["2 to 4 short steps"],"avoid":["1 or 2 things"],"see_officer":true or false}.`,{images:[blob]});
+    const sure={low:t('low'),medium:t('ok'),high:t('high')}[r.sure]||'';
+    d.remove();box.insertAdjacentHTML('beforeend',`<div class="card" style="padding:12px"><span class="aiTag">${ic('spark',14)} AI</span><h3 style="font-size:1.2rem">${esc(r.problem)}</h3><p class="small">${t('conf')}: <b>${esc(sure)}</b></p><p>${esc(r.signs)}</p><p><b>${t('doNow')}</b></p><ul>${(r.do_now||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p><b>${t('avoid')}</b></p><ul>${(r.avoid||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${r.see_officer?`<p class="alert small">${ic('alert',18)} ${t('expert')}</p>`:''}</div>`);
+    const txt=[r.problem,r.signs,t('doNow'),...(r.do_now||[])].join('. ');sayBtn(box,txt);if(S.aiSpeak)say(txt)}
+  catch(e){d.remove();fail(box,e)}
+}
+
+/* ============ 9. Router, nav, live updates ============ */
+let last='';
+function render(){
+  applyPrefs();const v=location.hash.slice(1)||'home';const view=(window.PC?.live&&!window.CLOUD?.uid&&!S.localOnly)?(CLOUD.ready?'login':'wait'):S.profile.done?(V[v]?v:'home'):'start';
+  const y=view===last?scrollY:0;$('#v').innerHTML=V[view]();
+  $('#navIn').innerHTML=[['home','home'],['field','leaf'],['ask','mic'],['market','trend'],['more','grid']].map(([k,i])=>k==='ask'?`<button class="askb" data-act="go" data-to="ask" ${view==='ask'?'aria-current="page"':''}><span class="c">${ic('mic',30)}</span>${t('ask')}</button>`:`<button data-act="go" data-to="${k}" ${view===k||(k==='more'&&!['home','field','ask','market','start'].includes(view))?'aria-current="page"':''}>${ic(i,26)}${t(k)}</button>`).join('');
+  document.querySelector('.nav').classList.toggle('hide',view==='start'||view==='login'||view==='wait');
+  document.title=(view==='start'?'Panta':t(view))+' · Panta farmer app';
+  if(view==='field')drawChart();
+  if(view!==last){scrollTo(0,0);$('#v h1')?.focus({preventScroll:true});if(S.autoRead)setTimeout(()=>A.sayScreen(),400)}else scrollTo(0,y);
+  last=view;
+}
+function tickUI(){
+  document.querySelectorAll('[data-live]').forEach(e=>{const k=e.dataset.live;e.textContent=k==='at'?new Date(R.at).toLocaleTimeString(LC[S.lang],{hour:'2-digit',minute:'2-digit'}):FMT[k](R.now[k])});
+  document.querySelectorAll('[data-stl]').forEach(e=>{const k=e.dataset.stl,h=stTag(k,R.now[k]);if(e.innerHTML!==h)e.innerHTML=h});
+  const vb=$('#vbtn');if(vb){vb.classList.toggle('red',R.valve);vb.querySelector('svg').outerHTML=ic(R.valve?'stop':'drop',28);$('#vtxt').textContent=R.valve?t('valveOff'):t('valveOn');$('#vstat').textContent=R.valve?`${t('valveIsOn')} · ${R.left} min`:t('valveIsOff')}
+  const vl=$('#vline');if(vl)vl.textContent=R.valve?t('valveIsOn'):`${t('nextWater')}: ${t('whenDry')} ${S.water.thr}%`;
+  if($('#chart'))drawChart();
+}
+function drawChart(){const s=$('#chart');if(!s)return;const W=s.clientWidth||320,H=150,p=28,pts=R.hist.slice(-60),n=pts.length;if(n<2)return;
+  const x=i=>p+(W-p-6)*i/(n-1),y=v=>H-18-(H-30)*v/80;
+  const line=pts.map((q,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(q.m).toFixed(1)}`).join('');
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  s.innerHTML=`${[0,20,40,60,80].map(v=>`<line x1="${p}" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${p-4}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`).join('')}
+  <line x1="${p}" x2="${W-6}" y1="${y(S.water.thr)}" y2="${y(S.water.thr)}" stroke="var(--o)" stroke-dasharray="5 4" stroke-width="2"/>
+  <path d="${line} L${x(n-1)},${y(0)} L${x(0)},${y(0)}Z" fill="var(--gs)"/><path d="${line}" fill="none" stroke="var(--g)" stroke-width="2.5"/>
+  <circle cx="${x(n-1)}" cy="${y(pts[n-1].m)}" r="5" fill="var(--g)"/><text x="${Math.min(W-40,x(n-1)-6)}" y="${y(pts[n-1].m)-10}" font-size="13" font-weight="700" fill="var(--ink)">${pts[n-1].m.toFixed(0)}%</text>`}
+const ro=new ResizeObserver(()=>drawChart());ro.observe(document.body);
+
+/* ============ 10. Events ============ */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT'&&b.type!=='checkbox')return;const f=A[b.dataset.act];if(!f)return;if(b.tagName!=='INPUT')e.preventDefault();vib();f(b,e)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').innerHTML){$('#dlg').innerHTML='';$('#a11yBtn').focus()}});
+const onField=e=>{const el=e.target;
+  if(el.dataset.actChange&&e.type==='change'){const k=el.dataset.actChange;if(k==='leaf'||k==='restore'){CHG[k](el.files?.[0]);el.value=''}else CHG[k]?.(el);return}
+  if(e.type==='change'&&el.id==='spPh'){$('#spPhN').textContent=el.files?.[0]?.name||'';return}
+  const p=el.dataset.b;if(!p)return;let v=el.type==='number'||el.type==='range'?(el.value===''?'':+el.value):el.value;setp(p,v);
+  if(el.dataset.show)$('#'+el.dataset.show).textContent=v+(el.dataset.suf||'');
+  if(p==='profile.acres'||p==='profile.crop')R.alerted=0;
+  if((p==='profile.sow'||p==='profile.crop')&&e.type==='change'&&S.profile.sow)logEvent('sow',{on_date:S.profile.sow,item:S.profile.crop});
+  if(p==='device.mode'||p==='device.url'||p==='device.interval')repoll();
+  save();if(el.dataset.rr!==undefined&&e.type==='change'){const id=el.id;render();const n=id&&document.getElementById(id);if(n)n.focus()}};
+document.addEventListener('input',onField);document.addEventListener('change',onField);
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,fd=Object.fromEntries(new FormData(f));
+  if(SUBMIT[f.id]){SUBMIT[f.id](f,fd);return}
+  if(f.id==='startF'){if(!S.profile.name){$('#f_profile_name').focus();toast(t('name')+' ?');return}S.profile.done=true;save();go('home')}
+  else if(f.id==='kF'){if(!(+fd.amt>0))return;S.khata.push({id:'e'+Date.now(),kind:R.kind||'expense',amt:+fd.amt,cat:fd.cat,date:fd.date||today(),note:fd.note});save();toast(t('saved'));render()}
+  else if(f.id==='aF'){const q=$('#aIn').value;$('#aIn').value='';chat(q)}
+  else if(f.id==='manF'){PANTA.push(fd);toast(t('saved'))}
+  else if(f.dataset.add){S[f.dataset.add].push({n:fd.n,ph:fd.ph});save();render()}
+});
+/* ============ 11. Installed-app extras: AI setup, backup, install, offline ============ */
+const INST={e:null};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST.e=e;render()});
+addEventListener('appinstalled',()=>{INST.e=null;render()});
+addEventListener('online',()=>{toast('✓ Online');render()});
+addEventListener('offline',()=>{toast(t('offline'));render()});
+function restoreFile(f){if(!f)return;f.text().then(s=>{const d=JSON.parse(s);if(!d||typeof d!=='object'||!d.profile)throw 0;S=merge(DEF(),d);save();toast(t('saved'));render()}).catch(()=>toast(t('error')))}
+Object.assign(A,{
+  install:async()=>{if(!INST.e)return;INST.e.prompt();await INST.e.userChoice.catch(()=>{});INST.e=null;render()},
+  backup:()=>{const blob=new Blob([JSON.stringify({...S,ai:{...S.ai,key:'',token:''}},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`panta-backup-${today()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
+  aiTest:async b=>{const o=$('#aiTestOut');o.textContent=t('thinking');busy(b,true);
+    try{const r=await ask(`${RULES()}\nSay hello to the farmer in one short sentence.`);o.textContent='✓ '+(r.offline?t('usingOff')+': ':'')+r.text.slice(0,140)}catch(e){o.textContent='✗ '+errMsg(e)}finally{busy(b,false)}},
+  offPick:b=>{S.ai.offModel=b.dataset.v;S.ai.offReady=false;ENG=null;save();render()},
+  offDl:async b=>{busy(b,true);const o=$('#offProg');
+    try{await offlineEngine();S.ai.offReady=true;save();toast(t('offReady'));render()}
+    catch(e){if(o)o.textContent='✗ '+(e?.code==='nogpu'?t('noGpu'):t('error')+' '+String(e?.message||e).slice(0,140))}finally{busy(b,false)}}
+});
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('./sw.js').catch(()=>{});
+/* ============ 12. Panta cloud: account, sync, live sensor, spray log, selling ============ */
+Object.assign(T,{
+signIn:['Sign in','లాగిన్','साइन इन'],signUp:['Create account','ఖాతా సృష్టించండి','खाता बनाएं'],pin:['6-digit PIN','6 అంకెల PIN','6 अंकों का PIN'],mobile:['Mobile number','మొబైల్ నంబర్','मोबाइल नंबर'],
+localOnly:['Use without account (this phone only)','ఖాతా లేకుండా వాడండి (ఈ ఫోన్‌లో మాత్రమే)','बिना खाते के इस्तेमाल करें (सिर्फ़ इस फ़ोन पर)'],haveAcc:['I already have an account','నాకు ఇప్పటికే ఖాతా ఉంది','मेरा पहले से खाता है'],newAcc:['I am new here','నేను కొత్తవాడిని','मैं नया हूं'],
+signOut:['Sign out','లాగ్ అవుట్','साइन आउट'],cloudOn:['Connected to Panta cloud','పంట క్లౌడ్‌కు కనెక్ట్ అయింది','पंटा क्लाउड से जुड़ा'],badLogin:['Wrong number or PIN','తప్పు నంబర్ లేదా PIN','गलत नंबर या PIN'],pinRule:['PIN must be 6 digits','PIN 6 అంకెలు ఉండాలి','PIN 6 अंकों का होना चाहिए'],
+spray:['Spray log','పిచికారీ రికార్డు','छिड़काव रिकॉर्ड'],sprayT:['Record every spray','ప్రతి పిచికారీ నమోదు చేయండి','हर छिड़काव दर्ज करें'],product:['Product name (from the bottle)','మందు పేరు (సీసా మీద)','दवा का नाम (बोतल से)'],forWhat:['For which pest or disease','ఏ పురుగు/తెగులు కోసం','किस कीट/रोग के लिए'],doseN:['Dose','మోతాదు','मात्रा'],unit:['Unit','యూనిట్','इकाई'],
+phi:['Waiting days before harvest (on the label)','కోతకు ముందు ఆగాల్సిన రోజులు (లేబుల్ మీద)','कटाई से पहले रुकने के दिन (लेबल पर)'],bottle:['Photo of the bottle','సీసా ఫోటో','बोतल की फोटो'],safeFrom:['Safe to harvest from','ఈ తేదీ నుండి కోయవచ్చు','इस तारीख से कटाई सुरक्षित'],notYet:['Do not harvest yet','ఇంకా కోయవద్దు','अभी कटाई न करें'],safe:['Safe','సురక్షితం','सुरक्षित'],
+sell:['Sell my crop','నా పంట అమ్మండి','अपनी फसल बेचें'],newLot:['Put a lot up for sale','అమ్మకానికి పెట్టండి','बिक्री के लिए डालें'],variety:['Variety','రకం','किस्म'],qtyQ:['Quantity (quintals)','పరిమాణం (క్వింటాళ్లు)','मात्रा (क्विंटल)'],grade:['Quality grade','నాణ్యత గ్రేడ్','गुणवत्ता ग्रेड'],hdate:['Harvest date','కోత తేదీ','कटाई की तारीख'],askP:['Your asking price ₹/kg','మీరు అడిగే ధర ₹/కిలో','आपका मांगा दाम ₹/किलो'],
+photos:['Crop photos (up to 3)','పంట ఫోటోలు (3 వరకు)','फसल की फोटो (3 तक)'],aiGrade:['AI quality check from photo','ఫోటో నుండి AI నాణ్యత తనిఖీ','फोटो से AI गुणवत्ता जांच'],listIt:['List for buyers','కొనుగోలుదారులకు చూపించండి','खरीदारों को दिखाएं'],myLots:['My lots','నా లాట్లు','मेरे लॉट'],offers:['Offers','ఆఫర్లు','ऑफ़र'],
+noOffers:['No offers yet. Buyers can see your lot now.','ఇంకా ఆఫర్లు లేవు. కొనుగోలుదారులు ఇప్పుడు చూడగలరు.','अभी कोई ऑफ़र नहीं। खरीदार अब आपका लॉट देख सकते हैं।'],accept:['Accept','అంగీకరించండి','स्वीकार करें'],reject:['Reject','తిరస్కరించండి','अस्वीकार करें'],total:['Total','మొత్తం','कुल'],
+delivered:['Mark delivered','అందజేశాను','डिलीवर किया'],paidS:['Paid','డబ్బు అందింది','भुगतान हुआ'],waitPay:['Waiting for payment','చెల్లింపు కోసం వేచి ఉంది','भुगतान का इंतज़ार'],buyerPh:['Buyer phone','కొనుగోలుదారు ఫోన్','खरीदार का फ़ोन'],rate:['Rate this buyer','ఈ కొనుగోలుదారుకు రేటింగ్','इस खरीदार को रेटिंग दें'],
+passport:['Crop passport','పంట పాస్‌పోర్ట్','फसल पासपोर्ट'],viewPass:['See what buyers see','కొనుగోలుదారులు చూసేది చూడండి','खरीदार क्या देखते हैं'],closeLot:['Stop selling this lot','ఈ లాట్ అమ్మకం ఆపండి','यह लॉट बेचना बंद करें'],
+st_open:['Open','తెరిచి ఉంది','खुला'],st_sold:['Sold','అమ్ముడైంది','बिक गया'],st_closed:['Closed','మూసివేశారు','बंद'],needCloud:['Sign in with internet to sell to buyers.','కొనుగోలుదారులకు అమ్మడానికి ఇంటర్నెట్‌తో లాగిన్ అవ్వండి.','खरीदारों को बेचने के लिए इंटरनेट के साथ साइन इन करें।'],newOffer:['New offer received','కొత్త ఆఫర్ వచ్చింది','नया ऑफ़र मिला'],
+sprayWarn:['A spray is still inside its waiting period on this harvest date. Buyers will see this.','ఈ కోత తేదీకి ఒక పిచికారీ ఇంకా వేచి ఉండే కాలంలో ఉంది. కొనుగోలుదారులు ఇది చూస్తారు.','इस कटाई तारीख पर एक छिड़काव अभी प्रतीक्षा अवधि में है। खरीदार यह देखेंगे।'],applied:['I applied this basal dose','ఈ మూల ఎరువు వేశాను','यह बेसल खाद डाल दी'],
+boxes:['My sensor boxes','నా సెన్సర్ బాక్సులు','मेरे सेंसर बॉक्स'],addBox:['Add sensor box','సెన్సర్ బాక్స్ జోడించండి','सेंसर बॉक्स जोड़ें'],devCode:['Device code: put this in the ESP32 code','పరికర కోడ్: ESP32 కోడ్‌లో పెట్టండి','डिवाइस कोड: ESP32 कोड में डालें'],cloudDev:['Panta cloud sensor box','పంట క్లౌడ్ సెన్సర్ బాక్స్','पंटा क्लाउड सेंसर बॉक्स'],lastSeen:['Last seen','చివరిసారి','आखिरी बार'],never:['not yet','ఇంకా లేదు','अभी नहीं'],copy:['Copy','కాపీ','कॉपी']
+});
+const CLOUD=window.CLOUD={uid:null,prof:null,phone:'',lots:[],bids:[],buyers:{},devices:[],ch:null,lastDemo:0,ready:false};
+const cloudTxt=e=>String(e?.message||e||'').slice(0,160);
+let csT;
+function cloudSave(){if(!CLOUD.uid)return;clearTimeout(csT);csT=setTimeout(()=>{const data={...S,_at:Date.now(),chat:S.chat.slice(-30),ai:{...S.ai,key:'',token:''}};PC.sb.from('farmer_state').upsert({id:CLOUD.uid,data,updated_at:new Date().toISOString()}).then(({error})=>{if(error)console.warn(error)})},2500)}
+async function logEvent(kind,f={}){
+  S.events=(S.events||[]).concat([{kind,...f,on_date:f.on_date||today()}]).slice(-300);save();
+  if(!CLOUD.uid)return;const {error}=await PC.sb.from('farm_events').insert({owner:CLOUD.uid,kind,crop:S.profile.crop,on_date:f.on_date||today(),item:f.item||'',qty:f.qty??null,unit:f.unit||'',phi_days:+f.phi_days||0,photo:f.photo||'',note:f.note||''});
+  if(error)toast(t('error')+' '+cloudTxt(error));
+}
+function cloudValve(open,minutes,why){if(!CLOUD.uid)return;PC.sb.from('valve_cmds').insert({owner:CLOUD.uid,open,minutes:open?Math.round(minutes):0,why:why||'manual'}).then(({error})=>{if(error)console.warn(error)})}
+function cloudDemoReading(){if(!CLOUD.uid||S.device.mode!=='sim'||Date.now()-CLOUD.lastDemo<60000)return;CLOUD.lastDemo=Date.now();const r=R.now;
+  PC.sb.from('readings').insert({owner:CLOUD.uid,source:'demo',m:+r.m.toFixed(1),t:+r.t.toFixed(1),h:+r.h.toFixed(1),n:+r.n.toFixed(1),p:+r.p.toFixed(1),k:+r.k.toFixed(1),ph:+r.ph.toFixed(2),ec:+r.ec.toFixed(2)}).then(()=>{})}
+setInterval(cloudDemoReading,15000);
+async function cloudLoadSales(){if(!CLOUD.uid)return;
+  const {data:lots}=await PC.sb.from('lots').select('*').eq('farmer',CLOUD.uid).order('created_at',{ascending:false});CLOUD.lots=lots||[];
+  const ids=CLOUD.lots.map(l=>l.id);CLOUD.bids=[];
+  if(ids.length){const {data:b}=await PC.sb.from('bids').select('*').in('lot',ids).order('price',{ascending:false});CLOUD.bids=b||[]}
+  const bu=[...new Set(CLOUD.bids.map(b=>b.buyer))].filter(id=>!CLOUD.buyers[id]);
+  if(bu.length){const {data:p}=await PC.sb.from('profiles').select('id,name,business,district').in('id',bu);(p||[]).forEach(x=>CLOUD.buyers[x.id]=x);
+    const {data:c}=await PC.sb.from('contacts').select('id,phone,upi').in('id',bu);(c||[]).forEach(x=>Object.assign(CLOUD.buyers[x.id]||{},{phone:x.phone,upi:x.upi}));
+    for(const id of bu){const {data:sc}=await PC.sb.rpc('farmer_score',{p_farmer:id});if(CLOUD.buyers[id])CLOUD.buyers[id].score=sc}}
+  const {data:rt}=await PC.sb.from('ratings').select('lot').eq('from_id',CLOUD.uid);CLOUD.rated=new Set((rt||[]).map(r=>r.lot));
+}
+async function cloudLoadDevices(){if(!CLOUD.uid)return;const {data}=await PC.sb.from('devices').select('*').eq('owner',CLOUD.uid).order('created_at');CLOUD.devices=data||[]}
+async function cloudInit(){
+  if(!window.PC?.live)return;
+  const u=await PC.user();if(!u){CLOUD.ready=true;render();return}
+  const prof=await PC.profile();if(!prof||prof.role!=='farmer'){await PC.signOut();CLOUD.ready=true;toast('This account is not a farmer account');render();return}
+  CLOUD.uid=u.id;CLOUD.prof=prof;
+  const {data:c}=await PC.sb.from('contacts').select('phone').eq('id',u.id).maybeSingle();CLOUD.phone=c?.phone||'';
+  const {data:st}=await PC.sb.from('farmer_state').select('data,updated_at').eq('id',u.id).maybeSingle();
+  let local={};try{local=JSON.parse(localStorage.getItem('panta.v1')||'{}')}catch(e){}
+  if(st?.data&&st.data.profile&&((st.data._at||0)>(local._at||0)||!local.profile?.done)){const keep=S.ai;S=merge(DEF(),st.data);S.ai={...S.ai,key:keep.key,token:keep.token}}
+  if(!S.profile.done){Object.assign(S.profile,{name:prof.name,village:prof.village,district:prof.district,done:true});save()}
+  await Promise.all([cloudLoadSales(),cloudLoadDevices()]);
+  if(S.device.mode==='cloud'){const {data:r}=await PC.sb.from('readings').select('*').eq('owner',u.id).order('at',{ascending:false}).limit(60);(r||[]).reverse().forEach(x=>PANTA.push(x));R.status=r?.length?'live':'offline'}
+  CLOUD.ch?.unsubscribe();
+  CLOUD.ch=PC.sb.channel('farmer-'+u.id)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'readings',filter:'owner=eq.'+u.id},p=>{if(S.device.mode==='cloud'&&p.new.source==='device'){PANTA.push(p.new);R.status='live'}})
+   .on('postgres_changes',{event:'*',schema:'public',table:'bids'},async p=>{if(p.eventType==='INSERT'&&CLOUD.lots.some(l=>l.id===p.new.lot)){toast(t('newOffer')+': ₹'+p.new.price+'/kg');vib();if(S.aiSpeak)say(t('newOffer'))}await cloudLoadSales();if(['sell','home'].includes(curView()))render()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'lots',filter:'farmer=eq.'+u.id},async()=>{await cloudLoadSales();if(curView()==='sell')render()})
+   .subscribe();
+  CLOUD.ready=true;render();
+}
+const curView=()=>location.hash.slice(1)||'home';
+PC?.sb?.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){CLOUD.uid=null;CLOUD.ch?.unsubscribe();render()}});
+
+/* ---------- Screens ---------- */
+V.login=()=>`<div class="card hero" style="padding:22px"><h1 class="pg" tabindex="-1">${t('welcome')}</h1><p>${t('pickLang')}</p>
+<div class="grid">${LANGS.map(l=>`<button class="btn ${S.lang===l?'warn':'alt'} big" data-act="setLang" data-l="${l}" aria-pressed="${S.lang===l}">${LNAME[l]}</button>`).join('')}</div></div>
+<div class="row"><button class="chip" aria-pressed="${R.authMode!=='up'}" data-act="authMode" data-v="in">${t('haveAcc')}</button><button class="chip" aria-pressed="${R.authMode==='up'}" data-act="authMode" data-v="up">${t('newAcc')}</button></div>
+<form class="card" id="authF">
+<div><label for="aPh">${t('mobile')}</label><input id="aPh" name="ph" inputmode="tel" autocomplete="tel" required minlength="10" placeholder="98xxxxxxxx"></div>
+<div><label for="aPin">${t('pin')}</label><input id="aPin" name="pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="${R.authMode==='up'?'new-password':'current-password'}"></div>
+${R.authMode==='up'?`<div><label for="aNm">${t('name')}</label><input id="aNm" name="name" required></div><div class="g2"><div><label for="aVl">${t('village')}</label><input id="aVl" name="village"></div><div><label for="aDs">${t('district')}</label><input id="aDs" name="district"></div></div>`:''}
+<p class="sub" id="authErr" role="alert"></p>
+<button class="btn big" type="submit">${R.authMode==='up'?t('signUp'):t('signIn')}</button>
+<button class="btn ghost" type="button" data-act="localOnly">${t('localOnly')}</button></form>`;
+
+V.spray=()=>{const list=[...(S.sprays||[])].reverse();
+return `${pageTitle('spray')}
+<form class="card" id="sprayF">${head(t('sprayT'),'spF')}
+<div><label for="spP">${t('product')}</label><input id="spP" name="item" required></div>
+<div><label for="spW">${t('forWhat')}</label><input id="spW" name="note"></div>
+<div class="g2"><div><label for="spQ">${t('doseN')}</label><input id="spQ" name="qty" type="number" step="any" inputmode="decimal"></div><div><label for="spU">${t('unit')}</label><select id="spU" name="unit">${['ml/L','g/L','ml/acre','g/acre','kg/acre','L/acre'].map(u=>`<option>${u}</option>`).join('')}</select></div></div>
+<div class="g2"><div><label for="spD">${t('date')}</label><input id="spD" name="on_date" type="date" value="${today()}"></div><div><label for="spPhi">${t('phi')}</label><input id="spPhi" name="phi_days" type="number" min="0" inputmode="numeric" value="7"></div></div>
+<div><label class="btn ghost" for="spPh" style="margin:0">${ic('cam')} ${t('bottle')}</label><input id="spPh" name="photo" type="file" accept="image/*" capture="environment" class="hide"><span class="sub" id="spPhN"></span></div>
+<button class="btn big" type="submit">${ic('plus')} ${t('save')}</button></form>
+<section class="card" id="spL"><ul class="lst">${list.length?list.map(x=>{const sf=addDays(x.on_date,+x.phi_days||0),ok=sf<=today();return `<li><span class="ico ${ok?'':'r'}">${ic(ok?'check':'alert')}</span><div style="flex:1"><b>${esc(x.item)}</b> ${x.qty?esc(x.qty)+' '+esc(x.unit):''}<p class="sub">${esc(x.on_date)} · ${esc(x.note||'')}</p><p class="small">${t('safeFrom')}: <b>${esc(sf)}</b> ${ok?`<span class="st ok">${t('safe')}</span>`:`<span class="st high">${t('notYet')}</span>`}</p></div>${x.photo?`<a href="${PC.safeUrl(x.photo)}" target="_blank" rel="noopener" class="small">${ic('cam',18)}</a>`:''}</li>`}).join(''):`<li class="sub">-</li>`}</ul></section>`};
+
+const warnHtml=w=>w.length?`<div class="alert r">${ic('alert')}<span>${t('sprayWarn')} (${w.map(x=>esc(x.item)).join(', ')})</span></div>`:'';
+const photoBox=()=>`<div class="row">${(R.lotPhotos||[]).map(f=>`<img src="${URL.createObjectURL(f)}" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:10px">`).join('')}</div>${(R.lotPhotos||[]).length?`<button type="button" class="btn alt" data-act="aiGrade" ${cloudReady()?'':'disabled'}>${ic('spark')} ${t('aiGrade')}</button><p id="aiGradeOut" class="sub">${esc(R.aiGrade||'')}</p>`:''}`;
+const lotStatus=s=>`<span class="st ${s==='open'?'low':s==='sold'?'ok':'high'}">${t('st_'+s)}</span>`;
+function unsafeOn(date){return (S.sprays||[]).filter(x=>addDays(x.on_date,+x.phi_days||0)>date&&x.on_date<=date)}
+V.sell=()=>{
+if(!CLOUD.uid)return `${pageTitle('sell')}<div class="alert b">${ic('wifi')}<div style="flex:1"><p>${t('needCloud')}</p>${window.PC?.live?`<button class="btn" data-act="toLogin" style="margin-top:8px">${t('signIn')}</button>`:''}</div></div>`;
+const c=CROPS[S.profile.crop],hd=R.hd||today(),warn=unsafeOn(hd);
+return `${pageTitle('sell')}
+<form class="card" id="lotF">${head(t('newLot'),'lf')}
+<div class="g2"><div><label for="lC">${t('cropN')}</label><select id="lC" name="crop">${cropOpts(S.profile.crop)}</select></div><div><label for="lV">${t('variety')}</label><input id="lV" name="variety"></div></div>
+<div class="g2"><div><label for="lQ">${t('qtyQ')}</label><input id="lQ" name="qty_q" type="number" min="0.1" step="0.1" inputmode="decimal" required></div><div><label for="lP">${t('askP')}</label><input id="lP" name="ask_price" type="number" step="0.5" inputmode="decimal" placeholder="${c.price}"></div></div>
+<div class="g2"><div><label for="lH">${t('hdate')}</label><input id="lH" name="harvest_date" type="date" value="${hd}" data-act-change="hd"></div><div><label>${t('grade')}</label><div class="row">${['A','B','C'].map(g=>`<button type="button" class="chip" aria-pressed="${(R.grade||'A')===g}" data-act="grade" data-v="${g}">${g}</button>`).join('')}</div></div></div>
+<div id="hdWarn">${warnHtml(warn)}</div>
+<div><label class="btn ghost" for="lPh" style="margin:0">${ic('cam')} ${t('photos')}</label><input id="lPh" type="file" accept="image/*" multiple class="hide" data-act-change="lotPhotos"></div>
+<div id="lPhBox">${photoBox()}</div>
+<div><label for="lN">${t('note')}</label><input id="lN" name="note"></div>
+<button class="btn warn big" type="submit">${ic('trend')} ${t('listIt')}</button></form>
+<section class="card" id="ml">${head(t('myLots'),'ml')}${CLOUD.lots.length?CLOUD.lots.map(lotCard).join(''):`<p class="sub">-</p>`}</section>`};
+function lotCard(l){const bids=CLOUD.bids.filter(b=>b.lot===l.id&&b.status!=='withdrawn'),acc=bids.find(b=>b.status==='accepted');
+return `<div class="tile" style="gap:8px"><div class="row" style="justify-content:space-between"><b style="font-size:1.1rem">${esc(tl(CROPS[l.crop]?.n)||l.crop)} ${esc(l.variety)} · ${num(l.qty_q,1)} q · ${t('grade')} ${esc(l.grade)}</b>${lotStatus(l.status)}</div>
+<p class="sub">${t('hdate')}: ${esc(l.harvest_date)} ${l.ask_price?`· ${t('askP')}: ₹${esc(l.ask_price)}`:''}</p>
+<div class="row">${(l.photos||[]).map(u=>`<img src="${PC.safeUrl(u)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">`).join('')}</div>
+<p><b>${t('offers')} (${bids.filter(b=>b.status!=='rejected').length})</b></p>
+${bids.length?`<ul class="lst">${bids.map(b=>{const by=CLOUD.buyers[b.buyer]||{},tot=b.price*(b.qty_q||l.qty_q)*100;return `<li style="flex-wrap:wrap"><div style="flex:1 1 160px"><b>₹${esc(b.price)}/kg</b> · ${t('total')} ${rs(tot)}<p class="sub">${esc(by.business||by.name||'Buyer')} ${by.score?.rating?'· ★'+esc(by.score.rating):''} ${b.note?'· '+esc(b.note):''}</p></div>
+${b.status==='pending'&&l.status==='open'?`<button class="btn" data-act="acceptBid" data-id="${b.id}">${ic('check')} ${t('accept')}</button><button class="btn ghost" data-act="bidStep" data-step="reject" data-id="${b.id}">${t('reject')}</button>`:`<span class="st ${b.status==='accepted'?'ok':'high'}">${esc(b.status)}</span>`}</li>`}).join('')}</ul>`:`<p class="sub">${t('noOffers')}</p>`}
+${acc?dealBox(l,acc):''}
+<div class="row"><button class="btn alt" data-act="viewPass" data-id="${l.id}">${ic('doc')} ${t('viewPass')}</button>${l.status==='open'?`<button class="btn ghost" data-act="closeLot" data-id="${l.id}">${t('closeLot')}</button>`:''}</div></div>`}
+function dealBox(l,b){const by=CLOUD.buyers[b.buyer]||{};
+return `<div class="alert g" style="flex-direction:column">
+<b>${esc(by.business||by.name||'Buyer')}</b><span>${t('buyerPh')}: <a href="tel:${esc(by.phone||'')}">${esc(by.phone||'-')}</a> ${by.upi?'· UPI '+esc(by.upi):''}</span>
+<div class="row">${b.delivered_at?`<span class="st ok">${ic('check',14)} ${t('delivered')}</span>`:`<button class="btn" data-act="bidStep" data-step="delivered" data-id="${b.id}">${t('delivered')}</button>`}
+${b.paid_at?`<span class="st ok">${ic('rupee',14)} ${t('paidS')}</span>`:`<span class="st low">${t('waitPay')}</span>`}</div>
+${b.delivered_at&&!CLOUD.rated?.has(l.id)?`<p><b>${t('rate')}</b></p><div class="row">${[1,2,3,4,5].map(s=>`<button class="chip" data-act="rateBuyer" data-lot="${l.id}" data-to="${b.buyer}" data-v="${s}" aria-label="${s} stars">${'★'.repeat(s)}</button>`).join('')}</div>`:''}</div>`}
+
+/* ---------- Actions ---------- */
+Object.assign(A,{
+  authMode:b=>{R.authMode=b.dataset.v;render()},
+  localOnly:()=>{S.localOnly=true;save();render()},
+  toLogin:()=>{S.localOnly=false;save();go('home')},
+  signOut:async()=>{await PC.signOut();CLOUD.uid=null;S.localOnly=false;save();render()},
+  grade:b=>{R.grade=b.dataset.v;document.querySelectorAll('[data-act=grade]').forEach(x=>x.setAttribute('aria-pressed',x===b))},
+  aiGrade:async b=>{const o=$('#aiGradeOut');busy(b,true);try{const v=await askJSON(`${RULES()}\nLook at this photo of harvested ${$('#lC')?.value||S.profile.crop}. Grade it for a wholesale buyer: A (uniform, firm, no damage), B (some size variation or minor marks), C (damaged, soft or mixed). Return JSON {"grade":"A"|"B"|"C","reason":"one short sentence in ${LANGFULL[S.lang]}"}.`,{images:[R.lotPhotos[0]]});
+    if(/^[ABC]$/.test(v.grade)){R.grade=v.grade;document.querySelectorAll('[data-act=grade]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v.grade))}R.aiGrade=`AI: ${v.grade} · ${v.reason||''}`;o.textContent=R.aiGrade}catch(e){o.textContent=errMsg(e)}finally{busy(b,false)}},
+  acceptBid:async b=>{busy(b,true);const {error}=await PC.sb.rpc('accept_bid',{p_bid:b.dataset.id});if(error)toast(cloudTxt(error));await cloudLoadSales();render()},
+  bidStep:async b=>{busy(b,true);const {error}=await PC.sb.rpc('bid_step',{p_bid:b.dataset.id,p_step:b.dataset.step});if(error)toast(cloudTxt(error));await cloudLoadSales();render()},
+  closeLot:async b=>{const {error}=await PC.sb.from('lots').update({status:'closed'}).eq('id',b.dataset.id);if(error)toast(cloudTxt(error));await cloudLoadSales();render()},
+  rateBuyer:async b=>{const {error}=await PC.sb.from('ratings').insert({lot:b.dataset.lot,from_id:CLOUD.uid,to_id:b.dataset.to,stars:+b.dataset.v});if(error)toast(cloudTxt(error));else toast(t('saved'));await cloudLoadSales();render()},
+  viewPass:async b=>{const {data,error}=await PC.sb.rpc('get_passport',{p_lot:b.dataset.id});
+    $('#dlg').innerHTML=`<div class="dlg" data-act="closeDlg" data-self="1"><div class="bx" role="dialog" aria-modal="true" aria-label="${t('passport')}"><h2>${t('passport')}</h2>${error?esc(cloudTxt(error)):PC.passportHtml(data)}<button class="btn big" data-act="closeDlg">${t('close')}</button></div></div>`},
+  addBox:async b=>{busy(b,true);const {error}=await PC.sb.from('devices').insert({owner:CLOUD.uid,name:'Field '+(CLOUD.devices.length+1)});if(error)toast(cloudTxt(error));await cloudLoadDevices();S.device.mode='cloud';save();render()},
+  copyTok:b=>{navigator.clipboard?.writeText(b.dataset.v).then(()=>toast('✓')).catch(()=>{})}
+});
+Object.assign(CHG,{
+  hd:el=>{R.hd=el.value;$('#hdWarn').innerHTML=warnHtml(unsafeOn(el.value))},
+  lotPhotos:el=>{R.lotPhotos=[...(el.files||[])].slice(0,3);R.aiGrade='';$('#lPhBox').innerHTML=photoBox()}
+});
+SUBMIT.authF=async(f,fd)=>{const err=$('#authErr');err.textContent='';const ph=String(fd.ph||'').replace(/\D/g,'');
+  if(!/^\d{6}$/.test(fd.pin||'')){err.textContent=t('pinRule');return}if(ph.length<10){err.textContent=t('mobile')+' ?';return}
+  const btn=f.querySelector('[type=submit]');busy(btn,true);
+  try{const email=PC.phoneEmail(ph),password='pin-'+fd.pin;
+    if(R.authMode==='up'){await PC.signUp({email,password,role:'farmer',name:fd.name,village:fd.village||'',district:fd.district||'',phone:ph});Object.assign(S.profile,{name:fd.name,village:fd.village||'',district:fd.district||''})}
+    else await PC.signIn(email,password);
+    S.localOnly=false;save();await cloudInit();go('home')}
+  catch(e){err.textContent=/invalid|credentials/i.test(e.message||'')?t('badLogin'):cloudTxt(e)}finally{busy(btn,false)}};
+SUBMIT.sprayF=async(f,fd)=>{const btn=f.querySelector('[type=submit]');busy(btn,true);
+  try{let photo='';const file=f.querySelector('#spPh').files?.[0];if(file&&CLOUD.uid)photo=await PC.upload(file,'spray');
+    const ev={item:fd.item,note:fd.note||'',qty:fd.qty?+fd.qty:null,unit:fd.unit,on_date:fd.on_date||today(),phi_days:+fd.phi_days||0,photo};
+    S.sprays=(S.sprays||[]).concat([ev]);await logEvent('spray',ev);toast(t('saved'));render()}catch(e){toast(cloudTxt(e))}finally{busy(btn,false)}};
+SUBMIT.lotF=async(f,fd)=>{const btn=f.querySelector('[type=submit]');busy(btn,true);
+  try{const photos=[];for(const p of (R.lotPhotos||[]))photos.push(await PC.upload(p,'lot'));
+    const {error}=await PC.sb.from('lots').insert({farmer:CLOUD.uid,crop:fd.crop,variety:fd.variety||'',qty_q:+fd.qty_q,grade:R.grade||'A',harvest_date:fd.harvest_date||today(),ask_price:fd.ask_price?+fd.ask_price:null,photos,village:S.profile.village||'',district:S.profile.district||'',note:fd.note||'',ai_grade:R.aiGrade||''});
+    if(error)throw error;R.lotPhotos=[];R.aiGrade='';R.grade='A';toast(t('saved'));await cloudLoadSales();render()}catch(e){toast(cloudTxt(e))}finally{busy(btn,false)}};
+
+document.head.insertAdjacentHTML('beforeend','<style>'+(window.PC?.passportCss||'')+'</style>');
+addEventListener('hashchange',render);
+hot?.snapshot?.(()=>({S:{...S,chat:S.chat.slice(-20)}}));
+const boot=d=>{if(d?.S)S=merge(DEF(),d.S);render()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+cloudInit().catch(e=>{console.warn(e);CLOUD.ready=true;render()});
+}
+</script>
+</body>
+</html>

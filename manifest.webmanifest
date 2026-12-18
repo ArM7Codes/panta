@@ -1,0 +1,19 @@
+{
+  "name": "Panta - farm assistant",
+  "short_name": "Panta",
+  "description": "AI farming assistant in Telugu, Hindi and English: field sensors, drip control, fertilizer, crop doctor, market prices, accounts and schemes.",
+  "id": "./",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F5EE",
+  "theme_color": "#1B6838",
+  "lang": "te",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

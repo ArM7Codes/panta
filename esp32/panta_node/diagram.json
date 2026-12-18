@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "author": "Panta",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "soil", "top": -120, "left": -160, "attrs": { "label": "Soil moisture (turn to simulate)" } },
+    { "type": "wokwi-dht22", "id": "dht", "top": -130, "left": 140, "attrs": { "temperature": "29", "humidity": "60" } },
+    { "type": "wokwi-relay-module", "id": "relay", "top": 160, "left": 200, "attrs": {} },
+    { "type": "wokwi-led", "id": "valve", "top": 140, "left": 380, "attrs": { "color": "blue", "label": "Valve" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 220, "left": 380, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "soil:VCC", "esp:3V3", "red", [] ],
+    [ "soil:GND", "esp:GND.1", "black", [] ],
+    [ "soil:SIG", "esp:D34", "green", [] ],
+    [ "dht:VCC", "esp:3V3", "red", [] ],
+    [ "dht:GND", "esp:GND.1", "black", [] ],
+    [ "dht:SDA", "esp:D15", "orange", [] ],
+    [ "relay:VCC", "esp:VIN", "red", [] ],
+    [ "relay:GND", "esp:GND.2", "black", [] ],
+    [ "relay:IN", "esp:D26", "purple", [] ],
+    [ "relay:COM", "esp:3V3", "red", [] ],
+    [ "relay:NO", "valve:A", "blue", [] ],
+    [ "valve:C", "r1:1", "black", [] ],
+    [ "r1:2", "esp:GND.2", "black", [] ]
+  ]
+}
